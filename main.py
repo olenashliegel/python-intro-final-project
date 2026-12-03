@@ -24,13 +24,92 @@ def display_results(results):
     pass
 
 
-def main():
-    data = fetch_data()
-    if not data:
-        return
+def display_region_menu():
+    print("<<====EARTHQUAKE EXPLORER====>")
+    print("Select a region:")
+    print("""1. Worldwide
+2. North America
+3. South America
+4. Europe
+5. Asia
+6. Africa
+7. Australia and Oceania
+8. Antarctica
 
-    records = process_data(data)
-    display_results(records)
+0. Exit""")
+    choice = input("Choose option (0-8): ").strip()
+    return choice
+
+
+def display_time_period_menu():
+    print("Select a time period:")
+    print("""1. Last 3 days
+2. Last 7 days
+3. Last 30 days
+
+0. Back""")
+    choice = input("Choose option (0-3): ").strip()
+    return choice
+
+
+def display_operation_menu():
+    print("Select an operation:")
+    print("""1. Filter by magnitude
+2. Sort by depth
+3. Show strongest earthquakes
+4. Show statistics
+5. Compare earthquake activity
+6. Change time period
+7. Change region
+
+0. Exit""")
+    choice = input("Choose option (0-7): ").strip()
+    return choice
+
+
+def display_activity_menu():
+    print("Compare earthquake activity:")
+    print("""1. Compare regions
+2. Compare time periods
+
+0. Back""")
+    choice = input("Choose option (0-2): ").strip()
+    return choice
+
+
+def main():
+    operation_choice = ""
+    while True:
+        region_choice = display_region_menu()
+        if region_choice == "0":
+            print("Goodbye!")
+            return
+        elif region_choice in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+            while True:
+                if operation_choice == "7":
+                    operation_choice = ""
+                    break
+                time_choice = display_time_period_menu()
+                if time_choice == "0":
+                    break
+                elif time_choice in ["1", "2", "3"]:
+                    while True:
+                        operation_choice = display_operation_menu()
+                        if operation_choice == "0":
+                            print("Goodbye!")
+                            return
+                        elif operation_choice in ["1", "2", "3", "4", "5"]:
+                            pass
+                        elif operation_choice == "6":
+                            break
+                        elif operation_choice == "7":
+                            break
+                        else:
+                            print("Invalid option. Please choose 0 - 7")
+                else:
+                    print("Invalid option. Please choose 0 - 3")
+        else:
+            print("Invalid option. Please choose 0 - 8")
 
 
 if __name__ == "__main__":
