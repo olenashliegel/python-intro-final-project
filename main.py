@@ -1,12 +1,45 @@
 import requests
+import csv
+from datetime import datetime, timezone, timedelta
 
-API_URL = "https://your-api-url-here.com"  # Replace with your chosen API endpoint
+API_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+csv_path = "regions.csv"
 
 
-def fetch_data():
+def prepare_parameters(time_period, region):
+    end_date = convert_date_to_string(datetime.now(timezone.utc))
+    start_date = convert_date_to_string(get_start_day(time_period))
+    if region is not None:
+        minlatitude = region["minlatitude"]
+        maxlatitude = region["maxlatitude"]
+        minlongitude = region["minlongitude"]
+        maxlongitude = region["maxlongitude"]
+    else:
+        minlatitude = ""
+        maxlatitude = ""
+        minlongitude = ""
+        maxlongitude = ""
+    return end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
+
+
+def fetch_data(
+    end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
+):
     """Fetch data from the API. Returns the raw JSON response, or an empty list on failure."""
     try:
-        response = requests.get(API_URL)
+        response = requests.get(
+            API_URL,
+            params={
+                "format": "geojson",
+                "eventtype": "earthquake",
+                "starttime": start_date,
+                "endtime": end_date,
+                "minlatitude": minlatitude,
+                "maxlatitude": maxlatitude,
+                "minlongitude": minlongitude,
+                "maxlongitude": maxlongitude,
+            },
+        )
         response.raise_for_status()
         return response.json()
     except requests.exceptions.RequestException as e:
@@ -77,6 +110,36 @@ def display_activity_menu():
     return choice
 
 
+def get_start_day(time_period):
+    now = datetime.now(timezone.utc)
+    start_day = now - timedelta(days=time_period)
+    return start_day
+
+
+def convert_date_to_string(day_time):
+    format_time_string = day_time.strftime("%Y-%m-%dT%H:%M:%S")
+    return format_time_string
+
+
+def prepare_regions_coordinates(csv_path):
+    file_data = []
+    try:
+        with open(csv_path, "r", newline="", encoding="utf-8") as csv_file:
+            reader = csv.DictReader(csv_file)
+            for row in reader:
+                file_data.append(row)
+    except FileNotFoundError:
+        print(f"{csv_path} is not found. Please make sure that file exists")
+        return None
+    return file_data
+
+
+def get_region_coordinates(file_data, region):
+    for row in file_data:
+        if row["region"].lower() == region.lower():
+            return row
+
+
 def main():
     operation_choice = ""
     while True:
@@ -113,4 +176,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    #    main()
+    file_data = prepare_regions_coordinates(csv_path)
+    region = get_region_coordinates(file_data, "Europe")
+    end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude = (
+        prepare_parameters(3, region)
+    )
+    print(
+        fetch_data(
+            end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
+        )
+    )
