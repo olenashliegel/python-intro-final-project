@@ -3,7 +3,7 @@ import csv
 from datetime import datetime, timezone, timedelta
 
 API_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
-csv_path = "regions.csv"
+CSV_PATH = "regions.csv"
 
 
 def prepare_parameters(time_period, region):
@@ -19,38 +19,40 @@ def prepare_parameters(time_period, region):
         maxlatitude = ""
         minlongitude = ""
         maxlongitude = ""
-    return end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
+    params = {
+        "format": "geojson",
+        "eventtype": "earthquake",
+        "starttime": start_date,
+        "endtime": end_date,
+        "minlatitude": minlatitude,
+        "maxlatitude": maxlatitude,
+        "minlongitude": minlongitude,
+        "maxlongitude": maxlongitude,
+    }
+    return params
 
 
-def fetch_data(
-    end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
-):
+def fetch_data(params):
     """Fetch data from the API. Returns the raw JSON response, or None."""
     try:
-        response = requests.get(
-            API_URL,
-            params={
-                "format": "geojson",
-                "eventtype": "earthquake",
-                "starttime": start_date,
-                "endtime": end_date,
-                "minlatitude": minlatitude,
-                "maxlatitude": maxlatitude,
-                "minlongitude": minlongitude,
-                "maxlongitude": maxlongitude,
-            },
-        )
+        response = requests.get(API_URL, params=params, timeout=(3, 30))
         response.raise_for_status()
         return response.json()
+    except requests.exceptions.ReadTimeout:
+        print("Read timeout! Server took too long to respond.")
+        return None
     except requests.exceptions.RequestException as e:
         print(f"Error: could not fetch data. {e}")
         return None
 
 
 def process_data(data):
-    """Extract and transform the fields you need. Returns a list of dictionaries."""
+    """Extract and transform the fields you need. Returns a list of dictionaries, total received records count, skipped records count."""
     earthquakes = []
+    skipped_records = 0
+    received_earthquakes = 0
     if data is not None and data.get("features"):
+        received_earthquakes = len(data["features"])
         for event in data["features"]:
             if event.get("id"):
                 try:
@@ -59,7 +61,7 @@ def process_data(data):
                     latitude = float(event["geometry"]["coordinates"][1])
                     depth = float(event["geometry"]["coordinates"][2])
                 except (ValueError, TypeError, KeyError, IndexError):
-                    print("Some fields are not correct. The record will be skipped")
+                    skipped_records += 1
                 else:
                     earthquakes.append(
                         {
@@ -80,7 +82,10 @@ def process_data(data):
                             ),
                         }
                     )
-    return earthquakes
+            else:
+                skipped_records += 1
+
+    return earthquakes, received_earthquakes, skipped_records
 
 
 def display_results(results):
@@ -89,7 +94,7 @@ def display_results(results):
 
 
 def display_region_menu():
-    print("<<====EARTHQUAKE EXPLORER====>")
+    print("<<====EARTHQUAKE EXPLORER====>>")
     print("Select a region:")
     print("""1. Worldwide
 2. North America
@@ -208,14 +213,10 @@ def main():
 
 if __name__ == "__main__":
     #    main()
-    file_data = prepare_regions_coordinates(csv_path)
+    file_data = prepare_regions_coordinates(CSV_PATH)
     region = get_region_coordinates(file_data, "Europe")
-    end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude = (
-        prepare_parameters(3, region)
-    )
-    data = fetch_data(
-        end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
-    )
+    params = prepare_parameters(30, region)
+    data = fetch_data(params)
     events = process_data(data)
 
     print(events)

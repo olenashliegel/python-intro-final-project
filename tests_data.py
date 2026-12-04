@@ -1,0 +1,151 @@
+from main import process_data
+
+# TEST 1: Mixed valid and invalid records
+test_data = {
+    "features": [
+        {
+            "id": "test_1",
+            "properties": {"mag": 5.2, "place": "Japan", "time": 1796300000000},
+            "geometry": {"coordinates": [140.5, 35.2, 10]},
+        },
+        {
+            # Missing ID
+            "properties": {"mag": 4.5, "place": "Europe"},
+            "geometry": {"coordinates": [20, 45, 15]},
+        },
+        {
+            "id": "test_3",
+            "properties": {"mag": None, "place": "Alaska"},
+            "geometry": {"coordinates": [-150, 60, 20]},
+        },
+        {
+            "id": "test_4",
+            "properties": {"mag": 0, "place": "California"},
+            "geometry": {"coordinates": [-120, 35, 5]},
+        },
+        {
+            "id": "test_5",
+            "properties": {"mag": "abc", "place": "Mexico"},
+            "geometry": {"coordinates": [-100, 20, 30]},
+        },
+        {
+            "id": "test_6",
+            "properties": {"mag": 4.2, "place": "Indonesia"},
+            # Missing depth
+            "geometry": {"coordinates": [120, -5]},
+        },
+        {
+            "id": "test_7",
+            "properties": {"mag": 3.5, "time": 1796300000000},
+            # Missing place
+            "geometry": {"coordinates": [30, 40, 12]},
+        },
+        {
+            "id": "test_8",
+            "properties": {"mag": -0.5, "place": "Alaska"},
+            # Missing time
+            "geometry": {"coordinates": [-150, 60, 8]},
+        },
+    ]
+}
+
+print("TEST 1: Mixed valid and invalid records")
+print("\nActual result:")
+print(process_data(test_data))
+
+
+# TEST 2: All records are valid
+test_data_all_correct = {
+    "features": [
+        {
+            "id": "test_1",
+            "properties": {"mag": 5.2, "place": "Japan", "time": 1796300000000},
+            "geometry": {"coordinates": [140.5, 35.2, 10]},
+        },
+        {
+            "id": "test_4",
+            "properties": {"mag": 0, "place": "California"},
+            "geometry": {"coordinates": [-120, 35, 5]},
+        },
+        {
+            "id": "test_7",
+            "properties": {"mag": 3.5, "time": 1796300000000},
+            # Missing place
+            "geometry": {"coordinates": [30, 40, 12]},
+        },
+        {
+            "id": "test_8",
+            "properties": {"mag": -0.5, "place": "Alaska"},
+            # Missing time
+            "geometry": {"coordinates": [-150, 60, 8]},
+        },
+    ]
+}
+
+print("\nTEST 2: All records are valid")
+print("\nActual result:")
+print(process_data(test_data_all_correct))
+
+
+# TEST 3: All records are invalid
+test_data_incorrect = {
+    "features": [
+        {
+            # Missing ID
+            "properties": {"mag": 4.5, "place": "Europe"},
+            "geometry": {"coordinates": [20, 45, 15]},
+        },
+        {
+            "id": "test_3",
+            "properties": {"mag": None, "place": "Alaska"},
+            "geometry": {"coordinates": [-150, 60, 20]},
+        },
+        {
+            "id": "test_5",
+            "properties": {"mag": "abc", "place": "Mexico"},
+            "geometry": {"coordinates": [-100, 20, 30]},
+        },
+        {
+            "id": "test_6",
+            "properties": {"mag": 4.2, "place": "Indonesia"},
+            # Missing depth
+            "geometry": {"coordinates": [120, -5]},
+        },
+    ]
+}
+
+print("\nTEST 3: All records are invalid")
+print("\nActual result:")
+print(process_data(test_data_incorrect))
+
+
+# TEST 4: Input data is None
+test_data_none = None
+
+print("\nTEST 4: Input data is None")
+print("\nActual result:")
+print(process_data(test_data_none))
+
+
+# TEST 5: Features value is None
+test_data_feature_none = {"features": None}
+
+print("\nTEST 5: Features value is None")
+print("\nActual result:")
+print(process_data(test_data_feature_none))
+
+
+# TEST 6: Empty dictionary
+test_data_empty = {}
+
+print("\nTEST 6: Empty dictionary")
+print("\nActual result:")
+print(process_data(test_data_empty))
+
+
+# TEST 7: Empty features list
+test_data_empty_feature = {"features": []}
+
+print("\nTEST 7: Empty features list")
+print("\nActual result:")
+print(process_data(test_data_empty_feature))
