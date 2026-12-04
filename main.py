@@ -25,7 +25,7 @@ def prepare_parameters(time_period, region):
 def fetch_data(
     end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
 ):
-    """Fetch data from the API. Returns the raw JSON response, or an empty list on failure."""
+    """Fetch data from the API. Returns the raw JSON response, or None."""
     try:
         response = requests.get(
             API_URL,
@@ -44,12 +44,43 @@ def fetch_data(
         return response.json()
     except requests.exceptions.RequestException as e:
         print(f"Error: could not fetch data. {e}")
-        return []
+        return None
 
 
 def process_data(data):
     """Extract and transform the fields you need. Returns a list of dictionaries."""
-    pass
+    earthquakes = []
+    if data is not None and data.get("features"):
+        for event in data["features"]:
+            if event.get("id"):
+                try:
+                    mag = float(event["properties"]["mag"])
+                    longitude = float(event["geometry"]["coordinates"][0])
+                    latitude = float(event["geometry"]["coordinates"][1])
+                    depth = float(event["geometry"]["coordinates"][2])
+                except (ValueError, TypeError, KeyError, IndexError):
+                    print("Some fields are not correct. The record will be skipped")
+                else:
+                    earthquakes.append(
+                        {
+                            "id": event["id"],
+                            "mag": mag,
+                            "longitude": longitude,
+                            "latitude": latitude,
+                            "depth": depth,
+                            "place": (
+                                event["properties"]["place"]
+                                if event["properties"].get("place")
+                                else "N/A"
+                            ),
+                            "time": (
+                                event["properties"]["time"]
+                                if event["properties"].get("time")
+                                else "N/A"
+                            ),
+                        }
+                    )
+    return earthquakes
 
 
 def display_results(results):
@@ -182,8 +213,9 @@ if __name__ == "__main__":
     end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude = (
         prepare_parameters(3, region)
     )
-    print(
-        fetch_data(
-            end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
-        )
+    data = fetch_data(
+        end_date, start_date, minlatitude, maxlatitude, minlongitude, maxlongitude
     )
+    events = process_data(data)
+
+    print(events)
