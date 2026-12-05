@@ -88,9 +88,48 @@ def process_data(data):
     return earthquakes, received_earthquakes, skipped_records
 
 
-def display_results(results):
+def count_place_field_length(earthquakes):
+    max_length = len("place")
+    for earthquake in earthquakes:
+        length = len(earthquake["place"])
+        if length > max_length:
+            max_length = length
+    return max_length
+
+
+def display_results(earthquakes, max_symbols):
     """Print results to the terminal in a readable format."""
-    pass
+    if len(earthquakes) == 0:
+        print("No earthquakes to display.")
+    else:
+        max_length = count_place_field_length(earthquakes)
+        if max_length > max_symbols:
+            max_length = max_symbols
+        print(
+            f"{"Time UTC":<23}{"Place":<{max_length}}{"Magnitude":>10}{"Depth (km)":>15}"
+        )
+        for earthquake in earthquakes:
+            if len(earthquake["place"]) > max_length:
+                earthquake_place = earthquake["place"][: max_length - 3] + "..."
+            else:
+                earthquake_place = earthquake["place"]
+            if earthquake["time"] != "N/A":
+                time = datetime.fromtimestamp(
+                    earthquake["time"] / 1000, tz=timezone.utc
+                )
+                string_time = time.strftime("%Y-%m-%dT%H:%M:%S")
+            else:
+                string_time = "N/A"
+            print(
+                f"{string_time:<23}{earthquake_place:<{max_length}}{earthquake['mag']:>10.2f}{earthquake['depth']:>15.2f}"
+            )
+
+
+def display_processing_summary(received_earthquakes, skipped_records):
+    """Print results of counts receiving and skipped records to the terminal in a readable format."""
+    print(f"Received earthquakes: {received_earthquakes}")
+    print(f"Processed earthquakes: {received_earthquakes - skipped_records}")
+    print(f"Skipped records: {skipped_records}")
 
 
 def display_region_menu():
@@ -123,16 +162,18 @@ def display_time_period_menu():
 
 def display_operation_menu():
     print("Select an operation:")
-    print("""1. Filter by magnitude
-2. Sort by depth
-3. Show strongest earthquakes
-4. Show statistics
-5. Compare earthquake activity
-6. Change time period
-7. Change region
+    print("""1. Show all earthquakes
+2. Filter by magnitude
+3. Sort by depth
+4. Show strongest earthquakes
+5. Show statistics
+6. Compare earthquake activity
+
+7. Change time period
+8. Change region
 
 0. Exit""")
-    choice = input("Choose option (0-7): ").strip()
+    choice = input("Choose option (0-8): ").strip()
     return choice
 
 
@@ -185,7 +226,7 @@ def main():
             return
         elif region_choice in ["1", "2", "3", "4", "5", "6", "7", "8"]:
             while True:
-                if operation_choice == "7":
+                if operation_choice == "8":
                     operation_choice = ""
                     break
                 time_choice = display_time_period_menu()
@@ -197,14 +238,14 @@ def main():
                         if operation_choice == "0":
                             print("Goodbye!")
                             return
-                        elif operation_choice in ["1", "2", "3", "4", "5"]:
+                        elif operation_choice in ["1", "2", "3", "4", "5", "6"]:
                             pass
-                        elif operation_choice == "6":
-                            break
                         elif operation_choice == "7":
                             break
+                        elif operation_choice == "8":
+                            break
                         else:
-                            print("Invalid option. Please choose 0 - 7")
+                            print("Invalid option. Please choose 0 - 8")
                 else:
                     print("Invalid option. Please choose 0 - 3")
         else:
@@ -212,11 +253,14 @@ def main():
 
 
 if __name__ == "__main__":
-    #    main()
+    # main()
     file_data = prepare_regions_coordinates(CSV_PATH)
-    region = get_region_coordinates(file_data, "Europe")
+    region = get_region_coordinates(file_data, "Antarctica")
     params = prepare_parameters(30, region)
     data = fetch_data(params)
-    events = process_data(data)
+    earthquakes, received_earthquakes, skipped_records = process_data(data)
 
-    print(events)
+    display_results(earthquakes, 60)
+    display_processing_summary(received_earthquakes, skipped_records)
+
+    print(earthquakes)

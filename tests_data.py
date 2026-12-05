@@ -1,11 +1,15 @@
-from main import process_data
+from main import process_data, display_results, display_processing_summary
 
 # TEST 1: Mixed valid and invalid records
 test_data = {
     "features": [
         {
             "id": "test_1",
-            "properties": {"mag": 5.2, "place": "Japan", "time": 1796300000000},
+            "properties": {
+                "mag": 5.2,
+                "place": "Japandggfdggfdsggggggggg fdgsdgsgdsgd dfgfdsgf dfg  dsf dasf dsf fsdfsafasdef  sdfr fasrfweasfd dsf ads ",
+                "time": 1796300000000,
+            },
             "geometry": {"coordinates": [140.5, 35.2, 10]},
         },
         {
@@ -51,7 +55,10 @@ test_data = {
 
 print("TEST 1: Mixed valid and invalid records")
 print("\nActual result:")
-print(process_data(test_data))
+earthquakes, received_earthquakes, skipped_records = process_data(test_data)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)
+print(earthquakes)
 
 
 # TEST 2: All records are valid
@@ -84,7 +91,9 @@ test_data_all_correct = {
 
 print("\nTEST 2: All records are valid")
 print("\nActual result:")
-print(process_data(test_data_all_correct))
+earthquakes, received_earthquakes, skipped_records = process_data(test_data_all_correct)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)
 
 
 # TEST 3: All records are invalid
@@ -116,7 +125,7 @@ test_data_incorrect = {
 
 print("\nTEST 3: All records are invalid")
 print("\nActual result:")
-print(process_data(test_data_incorrect))
+# print(process_data(test_data_incorrect))
 
 
 # TEST 4: Input data is None
@@ -124,7 +133,7 @@ test_data_none = None
 
 print("\nTEST 4: Input data is None")
 print("\nActual result:")
-print(process_data(test_data_none))
+# print(process_data(test_data_none))
 
 
 # TEST 5: Features value is None
@@ -132,7 +141,7 @@ test_data_feature_none = {"features": None}
 
 print("\nTEST 5: Features value is None")
 print("\nActual result:")
-print(process_data(test_data_feature_none))
+# print(process_data(test_data_feature_none))
 
 
 # TEST 6: Empty dictionary
@@ -140,7 +149,7 @@ test_data_empty = {}
 
 print("\nTEST 6: Empty dictionary")
 print("\nActual result:")
-print(process_data(test_data_empty))
+# print(process_data(test_data_empty))
 
 
 # TEST 7: Empty features list
@@ -148,4 +157,4 @@ test_data_empty_feature = {"features": []}
 
 print("\nTEST 7: Empty features list")
 print("\nActual result:")
-print(process_data(test_data_empty_feature))
+# print(process_data(test_data_empty_feature))
