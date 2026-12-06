@@ -12,6 +12,7 @@ TIME_OPTIONS = {
     "4": 30,
 }
 PLACE_DISPLAY_MAX_SIZE = 60
+TOP_COUNT = 10
 
 
 def prepare_parameters(time_period, region):
@@ -125,6 +126,8 @@ def display_results(earthquakes, max_symbols):
                 f"{string_time:<23}{earthquake_place:<{max_length}}{earthquake['mag']:>10.2f}{earthquake['depth']:>15.2f}"
             )
     print(f"Displayed earthquakes: {count}")
+    print()
+    print()
 
 
 def display_processing_summary(received_earthquakes, skipped_records):
@@ -132,6 +135,8 @@ def display_processing_summary(received_earthquakes, skipped_records):
     print(f"Received earthquakes: {received_earthquakes}")
     print(f"Processed earthquakes: {received_earthquakes - skipped_records}")
     print(f"Skipped records: {skipped_records}")
+    print()
+    print()
 
 
 def display_region_menu():
@@ -147,7 +152,10 @@ def display_region_menu():
 8. Antarctica
 
 0. Exit""")
+    print()
     choice = input("Choose option (0-8): ").strip()
+    print()
+    print()
     return choice
 
 
@@ -159,7 +167,10 @@ def display_time_period_menu():
 4. Last 30 days
 
 0. Back""")
+    print()
     choice = input("Choose option (0-4): ").strip()
+    print()
+    print()
     return choice
 
 
@@ -168,7 +179,7 @@ def display_operation_menu():
     print("""1. Show all earthquakes
 2. Filter by magnitude (above specified value)
 3. Sort by depth (ascending)
-4. Show strongest earthquakes
+4. Show top 10 strongest earthquakes
 5. Show statistics
 6. Compare earthquake activity
 
@@ -176,7 +187,10 @@ def display_operation_menu():
 8. Change region
 
 0. Exit""")
+    print()
     choice = input("Choose option (0-8): ").strip()
+    print()
+    print()
     return choice
 
 
@@ -261,9 +275,54 @@ def get_depth(earthquake):
     return earthquake["depth"]
 
 
+def get_magnitude(earthquake):
+    return earthquake["mag"]
+
+
 def sort_by_depth(earthquakes):
     sorted_earthquakes = sorted(earthquakes, key=get_depth)
     return sorted_earthquakes
+
+
+def show_top_earthquakes_by_magnitude(earthquakes, count_to_display):
+    sorted_earthquakes = sorted(earthquakes, key=get_magnitude, reverse=True)
+    length_sorted_earthquakes = len(sorted_earthquakes)
+    top_earthquakes = []
+    if length_sorted_earthquakes < count_to_display:
+        count_to_display = length_sorted_earthquakes
+    for i in range(count_to_display):
+        top_earthquakes.append(sorted_earthquakes[i])
+    return top_earthquakes
+
+
+def show_statistics(earthquakes):
+    length = len(earthquakes)
+    if length == 0:
+        print("No earthquakes available for statistics.")
+    else:
+        mag_sum = sum(earthquake["mag"] for earthquake in earthquakes)
+        depth_sum = sum(earthquake["depth"] for earthquake in earthquakes)
+        min_mag_earthquake = min(earthquakes, key=get_magnitude)
+        max_mag_earthquake = max(earthquakes, key=get_magnitude)
+        min_depth_earthquake = min(earthquakes, key=get_depth)
+        max_depth_earthquake = max(earthquakes, key=get_depth)
+        print("Earthquake statistics")
+        print("-" * 25)
+        print(f"Total earthquakes: {length}")
+        print()
+        print()
+        print("Magnitude:")
+        print(f"   Minimum: {min_mag_earthquake['mag']:.2f}")
+        print(f"   Maximum: {max_mag_earthquake['mag']:.2f}")
+        print(f"   Average: {mag_sum/length:.2f}")
+        print()
+        print()
+        print("Depth (km):")
+        print(f"   Minimum: {min_depth_earthquake['depth']:.2f}")
+        print(f"   Maximum: {max_depth_earthquake['depth']:.2f}")
+        print(f"   Average: {depth_sum/length:.2f}")
+        print()
+        print()
 
 
 def handle_operation(operation_choice, earthquakes):
@@ -277,9 +336,10 @@ def handle_operation(operation_choice, earthquakes):
         sorted_earthquakes = sort_by_depth(earthquakes)
         display_results(sorted_earthquakes, PLACE_DISPLAY_MAX_SIZE)
     elif operation_choice == "4":
-        pass
+        top_earthquakes = show_top_earthquakes_by_magnitude(earthquakes, TOP_COUNT)
+        display_results(top_earthquakes, PLACE_DISPLAY_MAX_SIZE)
     elif operation_choice == "5":
-        pass
+        show_statistics(earthquakes)
     elif operation_choice == "6":
         pass
 
