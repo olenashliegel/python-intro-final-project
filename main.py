@@ -11,6 +11,7 @@ TIME_OPTIONS = {
     "3": 7,
     "4": 30,
 }
+PLACE_DISPLAY_MAX_SIZE = 60
 
 
 def prepare_parameters(time_period, region):
@@ -107,7 +108,7 @@ def display_results(earthquakes, max_symbols):
         if max_length > max_symbols:
             max_length = max_symbols
         print(
-            f"{"Time UTC":<23}{"Place":<{max_length}}{"Magnitude":>10}{"Depth (km)":>15}"
+            f"{'Time UTC':<23}{'Place':<{max_length}}{'Magnitude':>10}{'Depth (km)':>15}"
         )
         for earthquake in earthquakes:
             if len(earthquake["place"]) > max_length:
@@ -227,11 +228,10 @@ def load_earthquake_data(region_choice, time_choice, regions_dictionary):
     params = prepare_parameters(TIME_OPTIONS[time_choice], region)
     data = fetch_data(params)
     if data is None:
-        print("The API returned error")
         return None
     else:
         earthquakes, received_earthquakes, skipped_records = process_data(data)
-        return earthquakes, received_earthquakes, skipped_records
+        return (earthquakes, received_earthquakes, skipped_records)
 
 
 def main():
@@ -259,19 +259,34 @@ def main():
                 if time_choice == "0":
                     break
                 elif time_choice in ["1", "2", "3", "4"]:
-                    while True:
-                        operation_choice = display_operation_menu()
-                        if operation_choice == "0":
-                            print("Goodbye!")
-                            return
-                        elif operation_choice in ["1", "2", "3", "4", "5", "6"]:
-                            pass
-                        elif operation_choice == "7":
-                            break
-                        elif operation_choice == "8":
-                            break
-                        else:
-                            print("Invalid option. Please choose 0 - 8")
+                    load_result = load_earthquake_data(
+                        region_choice, time_choice, regions_dictionary
+                    )
+                    if load_result is None:
+                        print("Unable to load earthquake data.")
+                        print(
+                            "Please select a time period to try again or choose 0 to return to the region menu."
+                        )
+                        continue
+                    else:
+                        earthquakes, received_earthquakes, skipped_records = load_result
+                        display_results(earthquakes, PLACE_DISPLAY_MAX_SIZE)
+                        display_processing_summary(
+                            received_earthquakes, skipped_records
+                        )
+                        while True:
+                            operation_choice = display_operation_menu()
+                            if operation_choice == "0":
+                                print("Goodbye!")
+                                return
+                            elif operation_choice in ["1", "2", "3", "4", "5", "6"]:
+                                pass
+                            elif operation_choice == "7":
+                                break
+                            elif operation_choice == "8":
+                                break
+                            else:
+                                print("Invalid option. Please choose 0 - 8")
                 else:
                     print("Invalid option. Please choose 0 - 4")
         else:
@@ -279,12 +294,4 @@ def main():
 
 
 if __name__ == "__main__":
-    # main()
-    file_data = prepare_regions_coordinates(CSV_PATH)
-    regions_dictionary = get_choice_regions_dictionary(file_data, REGIONS_OPTIONS)
-    earthquakes, received_earthquakes, skipped_records = load_earthquake_data(
-        "1", "1", regions_dictionary
-    )
-
-    display_results(earthquakes, 60)
-    display_processing_summary(received_earthquakes, skipped_records)
+    main()
