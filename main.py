@@ -166,8 +166,8 @@ def display_time_period_menu():
 def display_operation_menu():
     print("Select an operation:")
     print("""1. Show all earthquakes
-2. Filter by magnitude
-3. Sort by depth
+2. Filter by magnitude (above specified value)
+3. Sort by depth (ascending)
 4. Show strongest earthquakes
 5. Show statistics
 6. Compare earthquake activity
@@ -257,6 +257,15 @@ def filter_by_magnitude(earthquakes, min_magnitude):
     return filtered_earthquakes
 
 
+def get_depth(earthquake):
+    return earthquake["depth"]
+
+
+def sort_by_depth(earthquakes):
+    sorted_earthquakes = sorted(earthquakes, key=get_depth)
+    return sorted_earthquakes
+
+
 def handle_operation(operation_choice, earthquakes):
     if operation_choice == "1":
         display_results(earthquakes, PLACE_DISPLAY_MAX_SIZE)
@@ -265,7 +274,8 @@ def handle_operation(operation_choice, earthquakes):
         filtered_earthquakes = filter_by_magnitude(earthquakes, min_magnitude)
         display_results(filtered_earthquakes, PLACE_DISPLAY_MAX_SIZE)
     elif operation_choice == "3":
-        pass
+        sorted_earthquakes = sort_by_depth(earthquakes)
+        display_results(sorted_earthquakes, PLACE_DISPLAY_MAX_SIZE)
     elif operation_choice == "4":
         pass
     elif operation_choice == "5":
