@@ -101,9 +101,8 @@ def count_place_field_length(earthquakes):
 
 def display_results(earthquakes, max_symbols):
     """Print results to the terminal in a readable format."""
-    if len(earthquakes) == 0:
-        print("No earthquakes to display.")
-    else:
+    count = len(earthquakes)
+    if count != 0:
         max_length = count_place_field_length(earthquakes)
         if max_length > max_symbols:
             max_length = max_symbols
@@ -125,6 +124,7 @@ def display_results(earthquakes, max_symbols):
             print(
                 f"{string_time:<23}{earthquake_place:<{max_length}}{earthquake['mag']:>10.2f}{earthquake['depth']:>15.2f}"
             )
+    print(f"Displayed earthquakes: {count}")
 
 
 def display_processing_summary(received_earthquakes, skipped_records):
@@ -234,6 +234,46 @@ def load_earthquake_data(region_choice, time_choice, regions_dictionary):
         return (earthquakes, received_earthquakes, skipped_records)
 
 
+def display_filter_by_magnitude_ui():
+    while True:
+        min_magnitude_string = input("Please enter magnitude to filter (0.0 - 12.0): ")
+        try:
+            min_magnitude = float(min_magnitude_string)
+        except ValueError:
+            print("Please enter correct value for magnitude")
+            continue
+        else:
+            if min_magnitude >= 0 and min_magnitude <= 12.0:
+                return min_magnitude
+            else:
+                print("Magnitude should be between 0.0 - 12.0")
+
+
+def filter_by_magnitude(earthquakes, min_magnitude):
+    filtered_earthquakes = []
+    for earthquake in earthquakes:
+        if earthquake["mag"] > min_magnitude:
+            filtered_earthquakes.append(earthquake)
+    return filtered_earthquakes
+
+
+def handle_operation(operation_choice, earthquakes):
+    if operation_choice == "1":
+        display_results(earthquakes, PLACE_DISPLAY_MAX_SIZE)
+    elif operation_choice == "2":
+        min_magnitude = display_filter_by_magnitude_ui()
+        filtered_earthquakes = filter_by_magnitude(earthquakes, min_magnitude)
+        display_results(filtered_earthquakes, PLACE_DISPLAY_MAX_SIZE)
+    elif operation_choice == "3":
+        pass
+    elif operation_choice == "4":
+        pass
+    elif operation_choice == "5":
+        pass
+    elif operation_choice == "6":
+        pass
+
+
 def main():
     file_data = prepare_regions_coordinates(CSV_PATH)
     if file_data is None:
@@ -259,6 +299,7 @@ def main():
                 if time_choice == "0":
                     break
                 elif time_choice in ["1", "2", "3", "4"]:
+                    print("Fetching earthquake data from USGS API...")
                     load_result = load_earthquake_data(
                         region_choice, time_choice, regions_dictionary
                     )
@@ -269,8 +310,9 @@ def main():
                         )
                         continue
                     else:
+                        print("Data successfully received.")
                         earthquakes, received_earthquakes, skipped_records = load_result
-                        display_results(earthquakes, PLACE_DISPLAY_MAX_SIZE)
+                        print("Data processing completed.")
                         display_processing_summary(
                             received_earthquakes, skipped_records
                         )
@@ -280,7 +322,7 @@ def main():
                                 print("Goodbye!")
                                 return
                             elif operation_choice in ["1", "2", "3", "4", "5", "6"]:
-                                pass
+                                handle_operation(operation_choice, earthquakes)
                             elif operation_choice == "7":
                                 break
                             elif operation_choice == "8":
