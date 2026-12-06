@@ -58,7 +58,6 @@ print("\nActual result:")
 earthquakes, received_earthquakes, skipped_records = process_data(test_data)
 display_results(earthquakes, 60)
 display_processing_summary(received_earthquakes, skipped_records)
-print(earthquakes)
 
 
 # TEST 2: All records are valid
@@ -125,7 +124,9 @@ test_data_incorrect = {
 
 print("\nTEST 3: All records are invalid")
 print("\nActual result:")
-# print(process_data(test_data_incorrect))
+earthquakes, received_earthquakes, skipped_records = process_data(test_data_incorrect)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)
 
 
 # TEST 4: Input data is None
@@ -133,7 +134,9 @@ test_data_none = None
 
 print("\nTEST 4: Input data is None")
 print("\nActual result:")
-# print(process_data(test_data_none))
+earthquakes, received_earthquakes, skipped_records = process_data(test_data_none)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)
 
 
 # TEST 5: Features value is None
@@ -141,7 +144,11 @@ test_data_feature_none = {"features": None}
 
 print("\nTEST 5: Features value is None")
 print("\nActual result:")
-# print(process_data(test_data_feature_none))
+earthquakes, received_earthquakes, skipped_records = process_data(
+    test_data_feature_none
+)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)
 
 
 # TEST 6: Empty dictionary
@@ -149,7 +156,9 @@ test_data_empty = {}
 
 print("\nTEST 6: Empty dictionary")
 print("\nActual result:")
-# print(process_data(test_data_empty))
+earthquakes, received_earthquakes, skipped_records = process_data(test_data_empty)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)
 
 
 # TEST 7: Empty features list
@@ -157,4 +166,8 @@ test_data_empty_feature = {"features": []}
 
 print("\nTEST 7: Empty features list")
 print("\nActual result:")
-# print(process_data(test_data_empty_feature))
+earthquakes, received_earthquakes, skipped_records = process_data(
+    test_data_empty_feature
+)
+display_results(earthquakes, 60)
+display_processing_summary(received_earthquakes, skipped_records)

@@ -4,21 +4,22 @@ from datetime import datetime, timezone, timedelta
 
 API_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 CSV_PATH = "regions.csv"
+REGIONS_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8"]
+TIME_OPTIONS = {
+    "1": 1,
+    "2": 3,
+    "3": 7,
+    "4": 30,
+}
 
 
 def prepare_parameters(time_period, region):
     end_date = convert_date_to_string(datetime.now(timezone.utc))
     start_date = convert_date_to_string(get_start_day(time_period))
-    if region is not None:
-        minlatitude = region["minlatitude"]
-        maxlatitude = region["maxlatitude"]
-        minlongitude = region["minlongitude"]
-        maxlongitude = region["maxlongitude"]
-    else:
-        minlatitude = ""
-        maxlatitude = ""
-        minlongitude = ""
-        maxlongitude = ""
+    minlatitude = region["minlatitude"]
+    maxlatitude = region["maxlatitude"]
+    minlongitude = region["minlongitude"]
+    maxlongitude = region["maxlongitude"]
     params = {
         "format": "geojson",
         "eventtype": "earthquake",
@@ -151,12 +152,13 @@ def display_region_menu():
 
 def display_time_period_menu():
     print("Select a time period:")
-    print("""1. Last 3 days
-2. Last 7 days
-3. Last 30 days
+    print("""1. Last 24 hours
+2. Last 3 days
+3. Last 7 days
+4. Last 30 days
 
 0. Back""")
-    choice = input("Choose option (0-3): ").strip()
+    choice = input("Choose option (0-4): ").strip()
     return choice
 
 
@@ -211,13 +213,37 @@ def prepare_regions_coordinates(csv_path):
     return file_data
 
 
-def get_region_coordinates(file_data, region):
-    for row in file_data:
-        if row["region"].lower() == region.lower():
-            return row
+def get_choice_regions_dictionary(file_data, user_choice_options):
+    choice_regions = {}
+    for i in range(len(user_choice_options)):
+        key = user_choice_options[i]
+        value = file_data[i]
+        choice_regions[key] = value
+    return choice_regions
+
+
+def load_earthquake_data(region_choice, time_choice, regions_dictionary):
+    region = regions_dictionary[region_choice]
+    params = prepare_parameters(TIME_OPTIONS[time_choice], region)
+    data = fetch_data(params)
+    if data is None:
+        print("The API returned error")
+        return None
+    else:
+        earthquakes, received_earthquakes, skipped_records = process_data(data)
+        return earthquakes, received_earthquakes, skipped_records
 
 
 def main():
+    file_data = prepare_regions_coordinates(CSV_PATH)
+    if file_data is None:
+        return
+    elif len(REGIONS_OPTIONS) != len(file_data):
+        print(
+            "Configuration error: The number of regions in the CSV file does not match the number of menu options."
+        )
+        return
+    regions_dictionary = get_choice_regions_dictionary(file_data, REGIONS_OPTIONS)
     operation_choice = ""
     while True:
         region_choice = display_region_menu()
@@ -232,7 +258,7 @@ def main():
                 time_choice = display_time_period_menu()
                 if time_choice == "0":
                     break
-                elif time_choice in ["1", "2", "3"]:
+                elif time_choice in ["1", "2", "3", "4"]:
                     while True:
                         operation_choice = display_operation_menu()
                         if operation_choice == "0":
@@ -247,7 +273,7 @@ def main():
                         else:
                             print("Invalid option. Please choose 0 - 8")
                 else:
-                    print("Invalid option. Please choose 0 - 3")
+                    print("Invalid option. Please choose 0 - 4")
         else:
             print("Invalid option. Please choose 0 - 8")
 
@@ -255,12 +281,10 @@ def main():
 if __name__ == "__main__":
     # main()
     file_data = prepare_regions_coordinates(CSV_PATH)
-    region = get_region_coordinates(file_data, "Antarctica")
-    params = prepare_parameters(30, region)
-    data = fetch_data(params)
-    earthquakes, received_earthquakes, skipped_records = process_data(data)
+    regions_dictionary = get_choice_regions_dictionary(file_data, REGIONS_OPTIONS)
+    earthquakes, received_earthquakes, skipped_records = load_earthquake_data(
+        "1", "1", regions_dictionary
+    )
 
     display_results(earthquakes, 60)
     display_processing_summary(received_earthquakes, skipped_records)
-
-    print(earthquakes)
