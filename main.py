@@ -308,24 +308,22 @@ def display_processing_summary(received_records, skipped_records):
     print()
 
 
-def display_statistic(
-    length, mag_min, mag_max, mag_average, depth_min, depth_max, depth_average
-):
+def display_statistic(length, mag_params, depth_params):
     print("Earthquake statistics")
     print("-" * 25)
     print(f"Total earthquakes: {length}")
     print()
     print()
     print("Magnitude:")
-    print(f"   Minimum: {mag_min}")
-    print(f"   Maximum: {mag_max}")
-    print(f"   Average: {mag_average}")
+    print(f"   Minimum: {mag_params['min']}")
+    print(f"   Maximum: {mag_params['max']}")
+    print(f"   Average: {mag_params['average']}")
     print()
     print()
     print("Depth (km):")
-    print(f"   Minimum: {depth_min}")
-    print(f"   Maximum: {depth_max}")
-    print(f"   Average: {depth_average}")
+    print(f"   Minimum: {depth_params['min']}")
+    print(f"   Maximum: {depth_params['max']}")
+    print(f"   Average: {depth_params['average']}")
     print()
     print()
 
@@ -830,23 +828,24 @@ def handle_result_comparison(
 def handle_statistics(earthquakes):
     length = len(earthquakes)
     if length == 0:
-        display_statistic(length, "N/A", "N/A", "N/A", "N/A", "N/A", "N/A")
+        mag_params_string_dictionary = {
+            "min": "N/A",
+            "max": "N/A",
+            "average": "N/A",
+        }
+        depth_params_string_dictionary = {
+            "min": "N/A",
+            "max": "N/A",
+            "average": "N/A",
+        }
     else:
-        mag_statistic = calculate_statistic_parameters(
-            earthquakes, "mag", get_magnitude
-        )
-        depth_statistic = calculate_statistic_parameters(
-            earthquakes, "depth", get_depth
-        )
-        display_statistic(
-            length,
-            f"{mag_statistic['min']:.2f}",
-            f"{mag_statistic['max']:.2f}",
-            f"{mag_statistic['average']:.2f}",
-            f"{depth_statistic["min"]:.2f}",
-            f"{depth_statistic["max"]:.2f}",
-            f"{depth_statistic["average"]:.2f}",
-        )
+        mag_params = calculate_statistic_parameters(earthquakes, "mag", get_magnitude)
+        depth_params = calculate_statistic_parameters(earthquakes, "depth", get_depth)
+        mag_params_string_dictionary = format_params_dictionary(mag_params)
+        depth_params_string_dictionary = format_params_dictionary(depth_params)
+    display_statistic(
+        length, mag_params_string_dictionary, depth_params_string_dictionary
+    )
 
 
 # ===== Main =====
