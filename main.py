@@ -17,6 +17,52 @@ TIME_OPTIONS = {
 }
 MAX_PLACE_COLUMN_LENGTH = 60
 STRONGEST_RECORDS_COUNT = 10
+MENU_REGION_TEXT = """
+Select a region:
+1. Worldwide
+2. North America
+3. South America
+4. Europe
+5. Asia
+6. Africa
+7. Australia and Oceania
+8. Antarctica
+
+0. """
+MENU_TIME_PERIOD_TEXT = """
+Select a time period:
+1. Last 24 hours
+2. Last 3 days
+3. Last 7 days
+4. Last 30 days
+
+0. """
+MENU_OPERATION_TEXT = """
+Select an operation:
+1. Show all earthquakes
+2. Filter by magnitude (above specified value)
+3. Sort by depth (ascending)
+4. Show top 10 strongest earthquakes
+5. Show statistics
+6. Compare earthquake activity
+
+7. Change time period
+8. Change region
+
+0. """
+MENU_ACTIVITY_TEXT = """
+Compare earthquake activity:
+1. Compare regions
+2. Compare time periods
+
+0. """
+MENU_RANGE_0_8 = "0 - 8"
+MENU_RANGE_0_4 = "0 - 4"
+MENU_RANGE_0_2 = "0 - 2"
+MENU_EXIT_TEXT = "Exit"
+MENU_BACK_TEXT = "Back"
+MENU_BACK_TO_COMPARISON_TEXT = "Back to the comparison menu"
+MENU_BACK_TO_OPERATION_TEXT = "Back to the operation menu"
 
 
 # ===== CSV Operations =====
@@ -269,24 +315,20 @@ def format_params_dictionary(params_dictionary):
     return string_params_dictionary
 
 
-def format_activity_change_string(delta_dictionary):
-    percentage_string = ""
-    delta_string = ""
+def format_activity_change_count(delta_dictionary):
+    if delta_dictionary["delta_count"] <= 0:
+        return f"{delta_dictionary['delta_count']}"
+    else:
+        return f"{delta_dictionary['delta_count']:+}"
+
+
+def format_activity_change_percentage(delta_dictionary):
     if delta_dictionary["delta_percentage"] is None:
-        percentage_string = "N/A"
-    elif delta_dictionary["delta_percentage"] > 0:
-        percentage_string = "+" + f"{delta_dictionary['delta_percentage']:.2f}%"
-    elif delta_dictionary["delta_percentage"] < 0:
-        percentage_string = f"{delta_dictionary['delta_percentage']:.2f}%"
+        return "N/A"
+    elif delta_dictionary["delta_percentage"] <= 0:
+        return f"{delta_dictionary['delta_percentage']:.2f}%"
     else:
-        percentage_string = f"{delta_dictionary['delta_percentage']:.2f}%"
-    if delta_dictionary["delta_count"] == 0:
-        delta_string = f"{delta_dictionary['delta_count']}"
-    elif delta_dictionary["delta_count"] > 0:
-        delta_string = f"+{delta_dictionary['delta_count']}"
-    else:
-        delta_string = f"{delta_dictionary['delta_count']}"
-    return delta_string, percentage_string
+        return f"{delta_dictionary['delta_percentage']:+.2f}%"
 
 
 # ===== Results Display =====
@@ -437,7 +479,8 @@ def display_period_comparison(
     print()
     print("-" * 75)
     delta_dictionary = calculate_activity_change(total, total_new)
-    delta_string, percentage_string = format_activity_change_string(delta_dictionary)
+    delta_string = format_activity_change_count(delta_dictionary)
+    percentage_string = format_activity_change_percentage(delta_dictionary)
     print(f"Activity change: {delta_string} earthquakes ({percentage_string})")
     print()
     print()
@@ -446,68 +489,10 @@ def display_period_comparison(
 # ===== Menus and User Input =====
 
 
-def display_region_menu(zero_value_string):
-    print("Select a region:")
-    print(f"""1. Worldwide
-2. North America
-3. South America
-4. Europe
-5. Asia
-6. Africa
-7. Australia and Oceania
-8. Antarctica
-
-0. {zero_value_string}""")
+def display_menu(menu_text, zero_value_text, prompt):
+    print(f"{menu_text}{zero_value_text}")
     print()
-    choice = input("Choose option (0-8): ").strip()
-    print()
-    print()
-    return choice
-
-
-def display_time_period_menu():
-    print("Select a time period:")
-    print("""1. Last 24 hours
-2. Last 3 days
-3. Last 7 days
-4. Last 30 days
-
-0. Back""")
-    print()
-    choice = input("Choose option (0-4): ").strip()
-    print()
-    print()
-    return choice
-
-
-def display_operation_menu():
-    print("Select an operation:")
-    print("""1. Show all earthquakes
-2. Filter by magnitude (above specified value)
-3. Sort by depth (ascending)
-4. Show top 10 strongest earthquakes
-5. Show statistics
-6. Compare earthquake activity
-
-7. Change time period
-8. Change region
-
-0. Exit""")
-    print()
-    choice = input("Choose option (0-8): ").strip()
-    print()
-    print()
-    return choice
-
-
-def display_activity_menu():
-    print("Compare earthquake activity:")
-    print("""1. Compare regions
-2. Compare time periods
-
-0. Back to the operation menu""")
-    print()
-    choice = input("Choose option (0-2): ").strip()
+    choice = input(f"Choose option ({prompt}): ").strip()
     print()
     print()
     return choice
@@ -540,7 +525,9 @@ def handle_activity_comparison(
     initial_end_date,
 ):
     while True:
-        user_choice = display_activity_menu()
+        user_choice = display_menu(
+            MENU_ACTIVITY_TEXT, MENU_BACK_TO_OPERATION_TEXT, MENU_RANGE_0_2
+        )
         if user_choice == "0":
             break
         elif user_choice not in ["1", "2"]:
@@ -727,7 +714,11 @@ def handle_region_selection_for_comparison(
     region_choice, time_choice, regions_dictionary, initial_end_date
 ):
     while True:
-        new_choice = display_region_menu("Back to the comparison menu")
+        new_choice = display_menu(
+            MENU_REGION_TEXT,
+            MENU_BACK_TO_COMPARISON_TEXT,
+            MENU_RANGE_0_8,
+        )
         if new_choice == "0":
             break
         elif new_choice == region_choice:
@@ -902,7 +893,7 @@ def main():
     operation_choice = ""
     print("<<====EARTHQUAKE EXPLORER====>>")
     while True:
-        region_choice = display_region_menu("Exit")
+        region_choice = display_menu(MENU_REGION_TEXT, MENU_EXIT_TEXT, MENU_RANGE_0_8)
         if region_choice == "0":
             print("Goodbye!")
             return
@@ -911,7 +902,11 @@ def main():
                 if operation_choice == "8":
                     operation_choice = ""
                     break
-                time_choice = display_time_period_menu()
+                time_choice = display_menu(
+                    MENU_TIME_PERIOD_TEXT,
+                    MENU_BACK_TEXT,
+                    MENU_RANGE_0_4,
+                )
                 if time_choice == "0":
                     break
                 elif time_choice in ["1", "2", "3", "4"]:
@@ -938,7 +933,11 @@ def main():
                         print("Data processing completed.")
                         display_processing_summary(received_records, skipped_records)
                         while True:
-                            operation_choice = display_operation_menu()
+                            operation_choice = display_menu(
+                                MENU_OPERATION_TEXT,
+                                MENU_EXIT_TEXT,
+                                MENU_RANGE_0_8,
+                            )
                             if operation_choice == "0":
                                 print("Goodbye!")
                                 return
