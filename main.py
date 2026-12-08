@@ -138,10 +138,12 @@ def fetch_data(params):
 
 
 def handle_earthquake_data(
-    region_choice, time_choice, regions_dictionary, initial_end_date
+    region_choice, time_choice, regions_dictionary, initial_end_date, delta=0
 ):
     region = regions_dictionary[region_choice]
-    params = prepare_parameters(initial_end_date, TIME_OPTIONS[time_choice], region)
+    params = prepare_parameters(
+        initial_end_date, TIME_OPTIONS[time_choice], region, delta
+    )
     data = fetch_data(params)
     if data is None:
         return None
@@ -154,21 +156,6 @@ def handle_earthquake_data(
             params,
             initial_end_date,
         )
-
-
-def handle_new_period_data(
-    region_choice, time_choice, regions_dictionary, initial_end_date
-):
-    region = regions_dictionary[region_choice]
-    params = prepare_parameters(
-        initial_end_date, TIME_OPTIONS[time_choice], region, TIME_OPTIONS[time_choice]
-    )
-    data = fetch_data(params)
-    if data is None:
-        return None
-    else:
-        earthquakes, received_records, skipped_records = process_data(data)
-        return (earthquakes, received_records, skipped_records, params)
 
 
 # ===== Data Processing =====
@@ -393,21 +380,9 @@ def display_statistic(length, mag_params, depth_params):
     print()
 
 
-def display_activity_comparison(
-    total,
-    total_new,
-    mag_params,
-    mag_new_params,
-    depth_params,
-    depth_new_params,
-    time_choice,
-    region,
-    new_region,
+def display_comparison_table(
+    total, total_new, mag_params, mag_new_params, depth_params, depth_new_params
 ):
-    print("Earthquake activity comparison")
-    print(f"Period: Last {TIME_OPTIONS[time_choice]} day(s)")
-    print()
-    print(f"{'Metric':<25}{region:>25}{new_region:>25}")
     print("-" * 75)
     print(f"{'Total earthquakes':<25}{total:>25}{total_new:>25}")
     print()
@@ -430,6 +405,26 @@ def display_activity_comparison(
     )
     print()
     print()
+
+
+def display_activity_comparison(
+    total,
+    total_new,
+    mag_params,
+    mag_new_params,
+    depth_params,
+    depth_new_params,
+    time_choice,
+    region,
+    new_region,
+):
+    print("Earthquake regions activity comparison")
+    print(f"Period: Last {TIME_OPTIONS[time_choice]} day(s)")
+    print()
+    print(f"{'Metric':<25}{region:>25}{new_region:>25}")
+    display_comparison_table(
+        total, total_new, mag_params, mag_new_params, depth_params, depth_new_params
+    )
 
 
 def display_period_comparison(
@@ -455,28 +450,9 @@ def display_period_comparison(
     print(f"{new_url_params['starttime']} - {new_url_params['endtime']}")
     print()
     print(f"{'Metric':<25}{'Current':>25}{'Previous':>25}")
-    print("-" * 75)
-    print(f"{'Total earthquakes':<25}{total:>25}{total_new:>25}")
-    print()
-    print()
-    print(f"{'Min magnitude':<25}{mag_params['min']:>25}{mag_new_params['min']:>25}")
-    print(f"{'Max magnitude':<25}{mag_params['max']:>25}{mag_new_params['max']:>25}")
-    print(
-        f"{'Average magnitude':<25}{mag_params['average']:>25}{mag_new_params['average']:>25}"
+    display_comparison_table(
+        total, total_new, mag_params, mag_new_params, depth_params, depth_new_params
     )
-    print()
-    print()
-    print(
-        f"{'Min depth (km)':<25}{depth_params['min']:>25}{depth_new_params['min']:>25}"
-    )
-    print(
-        f"{'Max depth (km)':<25}{depth_params['max']:>25}{depth_new_params['max']:>25}"
-    )
-    print(
-        f"{'Average depth (km)':<25}{depth_params['average']:>25}{depth_new_params['average']:>25}"
-    )
-    print()
-    print()
     print("-" * 75)
     delta_dictionary = calculate_activity_change(total, total_new)
     delta_string = format_activity_change_count(delta_dictionary)
@@ -547,8 +523,12 @@ def handle_activity_comparison(
                 )
         elif user_choice == "2":
             print("Fetching earthquake data from USGS API...")
-            new_period_data = handle_new_period_data(
-                region_choice, time_choice, regions_dictionary, initial_end_date
+            new_period_data = handle_earthquake_data(
+                region_choice,
+                time_choice,
+                regions_dictionary,
+                initial_end_date,
+                TIME_OPTIONS[time_choice],
             )
             if new_period_data is None:
                 print("Unable to load earthquake data.")
@@ -560,6 +540,7 @@ def handle_activity_comparison(
                     received_records,
                     skipped_records,
                     new_url_params,
+                    initial_end_date,
                 ) = new_period_data
                 print("Data processing completed.")
                 display_processing_summary(received_records, skipped_records)
