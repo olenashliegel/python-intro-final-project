@@ -45,8 +45,8 @@ def prepare_choice_regions_dictionary(file_data, user_choice_options):
 
 
 # ===== Date and Time Operations =====
-def calculate_start_end_days(time_period, delta=0):
-    end_day = datetime.now(timezone.utc) - timedelta(days=delta)
+def calculate_start_end_days(initial_end_date, time_period, delta=0):
+    end_day = initial_end_date - timedelta(days=delta)
     start_day = end_day - timedelta(days=time_period)
     return end_day, start_day
 
@@ -54,8 +54,10 @@ def calculate_start_end_days(time_period, delta=0):
 # ===== API Operations =====
 
 
-def prepare_parameters(time_period, region, delta=0):
-    end_date, start_date = calculate_start_end_days(time_period, delta)
+def prepare_parameters(initial_end_date, time_period, region, delta=0):
+    end_date, start_date = calculate_start_end_days(
+        initial_end_date, time_period, delta
+    )
     end_date_string = convert_date_to_string(end_date)
     start_date_string = convert_date_to_string(start_date)
     min_latitude = region["minlatitude"]
@@ -89,21 +91,31 @@ def fetch_data(params):
         return None
 
 
-def handle_earthquake_data(region_choice, time_choice, regions_dictionary):
+def handle_earthquake_data(
+    region_choice, time_choice, regions_dictionary, initial_end_date
+):
     region = regions_dictionary[region_choice]
-    params = prepare_parameters(TIME_OPTIONS[time_choice], region)
+    params = prepare_parameters(initial_end_date, TIME_OPTIONS[time_choice], region)
     data = fetch_data(params)
     if data is None:
         return None
     else:
         earthquakes, received_records, skipped_records = process_data(data)
-        return (earthquakes, received_records, skipped_records, params)
+        return (
+            earthquakes,
+            received_records,
+            skipped_records,
+            params,
+            initial_end_date,
+        )
 
 
-def handle_new_period_data(region_choice, time_choice, regions_dictionary):
+def handle_new_period_data(
+    region_choice, time_choice, regions_dictionary, initial_end_date
+):
     region = regions_dictionary[region_choice]
     params = prepare_parameters(
-        TIME_OPTIONS[time_choice], region, TIME_OPTIONS[time_choice]
+        initial_end_date, TIME_OPTIONS[time_choice], region, TIME_OPTIONS[time_choice]
     )
     data = fetch_data(params)
     if data is None:
@@ -218,6 +230,17 @@ def calculate_activity_change(total_current, total_previous):
         "delta_percentage": delta_percentage,
     }
     return delta_dictionary
+
+
+def remove_duplicate_earthquakes(earthquakes, new_earthquakes):
+    ids_list = []
+    updated_new_earthquakes = []
+    for earthquake in earthquakes:
+        ids_list.append(earthquake["id"])
+    for new_earthquake in new_earthquakes:
+        if new_earthquake["id"] not in ids_list:
+            updated_new_earthquakes.append(new_earthquake)
+    return updated_new_earthquakes
 
 
 # ===== Data Formatting =====
@@ -509,7 +532,12 @@ def get_min_magnitude():
 
 
 def handle_activity_comparison(
-    earthquakes, region_choice, time_choice, regions_dictionary, url_params
+    earthquakes,
+    region_choice,
+    time_choice,
+    regions_dictionary,
+    url_params,
+    initial_end_date,
 ):
     while True:
         user_choice = display_activity_menu()
@@ -519,7 +547,7 @@ def handle_activity_comparison(
             print("Invalid option. Please choose 0 - 2")
         elif user_choice == "1":
             result = handle_region_selection_for_comparison(
-                region_choice, time_choice, regions_dictionary
+                region_choice, time_choice, regions_dictionary, initial_end_date
             )
             if result is not None:
                 new_earthquakes, new_region_choice = result
@@ -533,7 +561,7 @@ def handle_activity_comparison(
         elif user_choice == "2":
             print("Fetching earthquake data from USGS API...")
             new_period_data = handle_new_period_data(
-                region_choice, time_choice, regions_dictionary
+                region_choice, time_choice, regions_dictionary, initial_end_date
             )
             if new_period_data is None:
                 print("Unable to load earthquake data.")
@@ -549,6 +577,9 @@ def handle_activity_comparison(
                 print("Data processing completed.")
                 display_processing_summary(received_records, skipped_records)
             if new_earthquakes is not None:
+                new_earthquakes = remove_duplicate_earthquakes(
+                    earthquakes, new_earthquakes
+                )
                 total = len(earthquakes)
                 total_new = len(new_earthquakes)
                 region = regions_dictionary[region_choice]["region"]
@@ -663,6 +694,7 @@ def handle_operation(
     earthquakes,
     regions_dictionary,
     url_params,
+    initial_end_date,
 ):
     if operation_choice == "1":
         display_results(earthquakes, MAX_PLACE_COLUMN_LENGTH)
@@ -682,12 +714,17 @@ def handle_operation(
         handle_statistics(earthquakes)
     elif operation_choice == "6":
         handle_activity_comparison(
-            earthquakes, region_choice, time_choice, regions_dictionary, url_params
+            earthquakes,
+            region_choice,
+            time_choice,
+            regions_dictionary,
+            url_params,
+            initial_end_date,
         )
 
 
 def handle_region_selection_for_comparison(
-    region_choice, time_choice, regions_dictionary
+    region_choice, time_choice, regions_dictionary, initial_end_date
 ):
     while True:
         new_choice = display_region_menu("Back to the comparison menu")
@@ -699,7 +736,7 @@ def handle_region_selection_for_comparison(
         elif new_choice in ["1", "2", "3", "4", "5", "6", "7", "8"]:
             print("Fetching earthquake data for new region from USGS API...")
             load_result = handle_earthquake_data(
-                new_choice, time_choice, regions_dictionary
+                new_choice, time_choice, regions_dictionary, initial_end_date
             )
             if load_result is None:
                 print("Unable to load earthquake data.")
@@ -714,6 +751,7 @@ def handle_region_selection_for_comparison(
                     received_records,
                     skipped_records,
                     new_url_params,
+                    initial_end_date,
                 ) = load_result
                 print("Data processing completed.")
                 display_processing_summary(received_records, skipped_records)
@@ -878,8 +916,9 @@ def main():
                     break
                 elif time_choice in ["1", "2", "3", "4"]:
                     print("Fetching earthquake data from USGS API...")
+                    initial_end_date = datetime.now(timezone.utc)
                     load_result = handle_earthquake_data(
-                        region_choice, time_choice, regions_dictionary
+                        region_choice, time_choice, regions_dictionary, initial_end_date
                     )
                     if load_result is None:
                         print("Unable to load earthquake data.")
@@ -894,6 +933,7 @@ def main():
                             received_records,
                             skipped_records,
                             url_params,
+                            initial_end_date,
                         ) = load_result
                         print("Data processing completed.")
                         display_processing_summary(received_records, skipped_records)
@@ -910,6 +950,7 @@ def main():
                                     earthquakes,
                                     regions_dictionary,
                                     url_params,
+                                    initial_end_date,
                                 )
                             elif operation_choice == "7":
                                 break
