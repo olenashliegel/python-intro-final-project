@@ -408,7 +408,7 @@ def display_results(earthquakes, max_symbols):
                 time = datetime.fromtimestamp(
                     earthquake["time"] / 1000, tz=timezone.utc
                 )
-                string_time = time.strftime("%Y-%m-%dT%H:%M:%S")
+                string_time = time.strftime("%Y-%m-%d %H:%M:%S")
             else:
                 string_time = "N/A"
             print(
@@ -510,10 +510,14 @@ def display_period_comparison(
     print(f"Period duration: {TIME_OPTIONS[time_choice]} day(s)")
     print()
     print("Current period (UTC): ")
-    print(f"{url_params['starttime']} - {url_params['endtime']}")
+    print(
+        f"{url_params['starttime'].replace('T', ' ')} - {url_params['endtime'].replace('T', ' ')}"
+    )
     print()
     print("Previous period (UTC): ")
-    print(f"{new_url_params['starttime']} - {new_url_params['endtime']}")
+    print(
+        f"{new_url_params['starttime'].replace('T', ' ')} - {new_url_params['endtime'].replace('T', ' ')}"
+    )
     print()
     print(f"{'Metric':<25}{'Current':>25}{'Previous':>25}")
     display_comparison_table(
@@ -782,7 +786,7 @@ def main():
                 )
                 if time_choice == "0":
                     break
-                elif time_choice in ["1", "2", "3", "4"]:
+                elif time_choice in TIME_OPTIONS:
                     print("Fetching earthquake data from USGS API...")
                     initial_end_date = datetime.now(timezone.utc)
                     load_result = handle_earthquake_data(
