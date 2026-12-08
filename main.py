@@ -154,7 +154,6 @@ def handle_earthquake_data(
             received_records,
             skipped_records,
             params,
-            initial_end_date,
         )
 
 
@@ -279,6 +278,75 @@ def remove_duplicate_earthquakes(earthquakes, new_earthquakes):
 # ===== Data Formatting =====
 
 
+def prepare_comparison_statistics(earthquakes, new_earthquakes, is_delete_duplicates):
+    if new_earthquakes is not None:
+        if is_delete_duplicates:
+            new_earthquakes = remove_duplicate_earthquakes(earthquakes, new_earthquakes)
+        total = len(earthquakes)
+        total_new = len(new_earthquakes)
+        if total == 0 and total_new == 0:
+            mag_params_string_dictionary, depth_params_string_dictionary = (
+                prepare_empty_statistics()
+            )
+            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
+                prepare_empty_statistics()
+            )
+        elif total == 0 and total_new != 0:
+            mag_params_string_dictionary, depth_params_string_dictionary = (
+                prepare_empty_statistics()
+            )
+            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
+                prepare_statistics(new_earthquakes)
+            )
+        elif total_new == 0 and total != 0:
+            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
+                prepare_empty_statistics()
+            )
+            mag_params_string_dictionary, depth_params_string_dictionary = (
+                prepare_statistics(earthquakes)
+            )
+        else:
+            mag_params_string_dictionary, depth_params_string_dictionary = (
+                prepare_statistics(earthquakes)
+            )
+            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
+                prepare_statistics(new_earthquakes)
+            )
+        earthquakes_params_dictionary = {
+            "total": total,
+            "mag": mag_params_string_dictionary,
+            "depth": depth_params_string_dictionary,
+        }
+        earthquakes_new_params_dictionary = {
+            "total": total_new,
+            "mag": mag_new_params_string_dictionary,
+            "depth": depth_new_params_string_dictionary,
+        }
+        return earthquakes_params_dictionary, earthquakes_new_params_dictionary
+
+
+def prepare_statistics(earthquakes):
+    mag_params = calculate_statistic_parameters(earthquakes, "mag", get_magnitude)
+    depth_params = calculate_statistic_parameters(earthquakes, "depth", get_depth)
+    mag_params_string_dictionary = format_params_dictionary(mag_params)
+    depth_params_string_dictionary = format_params_dictionary(depth_params)
+    return mag_params_string_dictionary, depth_params_string_dictionary
+
+
+def prepare_empty_statistics():
+    mag_params_string_dictionary = {
+        "min": "N/A",
+        "max": "N/A",
+        "average": "N/A",
+    }
+    depth_params_string_dictionary = {
+        "min": "N/A",
+        "max": "N/A",
+        "average": "N/A",
+    }
+    return mag_params_string_dictionary, depth_params_string_dictionary
+
+
 def calculate_place_field_length(earthquakes):
     max_length = len("place")
     for earthquake in earthquakes:
@@ -295,9 +363,9 @@ def convert_date_to_string(day_time):
 
 def format_params_dictionary(params_dictionary):
     string_params_dictionary = {
-        "min": f"{params_dictionary["min"]:.2f}",
-        "max": f"{params_dictionary["max"]:.2f}",
-        "average": f"{params_dictionary["average"]:.2f}",
+        "min": f"{params_dictionary['min']:.2f}",
+        "max": f"{params_dictionary['max']:.2f}",
+        "average": f"{params_dictionary['average']:.2f}",
     }
     return string_params_dictionary
 
@@ -381,39 +449,41 @@ def display_statistic(length, mag_params, depth_params):
 
 
 def display_comparison_table(
-    total, total_new, mag_params, mag_new_params, depth_params, depth_new_params
+    earthquakes_params_dictionary, earthquakes_new_params_dictionary
 ):
     print("-" * 75)
-    print(f"{'Total earthquakes':<25}{total:>25}{total_new:>25}")
-    print()
-    print()
-    print(f"{'Min magnitude':<25}{mag_params['min']:>25}{mag_new_params['min']:>25}")
-    print(f"{'Max magnitude':<25}{mag_params['max']:>25}{mag_new_params['max']:>25}")
     print(
-        f"{'Average magnitude':<25}{mag_params['average']:>25}{mag_new_params['average']:>25}"
+        f"{'Total earthquakes':<25}{earthquakes_params_dictionary['total']:>25}{earthquakes_new_params_dictionary['total']:>25}"
     )
     print()
     print()
     print(
-        f"{'Min depth (km)':<25}{depth_params['min']:>25}{depth_new_params['min']:>25}"
+        f"{'Min magnitude':<25}{earthquakes_params_dictionary['mag']['min']:>25}{earthquakes_new_params_dictionary['mag']['min']:>25}"
     )
     print(
-        f"{'Max depth (km)':<25}{depth_params['max']:>25}{depth_new_params['max']:>25}"
+        f"{'Max magnitude':<25}{earthquakes_params_dictionary['mag']['max']:>25}{earthquakes_new_params_dictionary['mag']['max']:>25}"
     )
     print(
-        f"{'Average depth (km)':<25}{depth_params['average']:>25}{depth_new_params['average']:>25}"
+        f"{'Average magnitude':<25}{earthquakes_params_dictionary['mag']['average']:>25}{earthquakes_new_params_dictionary['mag']['average']:>25}"
+    )
+    print()
+    print()
+    print(
+        f"{'Min depth (km)':<25}{earthquakes_params_dictionary['depth']['min']:>25}{earthquakes_new_params_dictionary['depth']['min']:>25}"
+    )
+    print(
+        f"{'Max depth (km)':<25}{earthquakes_params_dictionary['depth']['max']:>25}{earthquakes_new_params_dictionary['depth']['max']:>25}"
+    )
+    print(
+        f"{'Average depth (km)':<25}{earthquakes_params_dictionary['depth']['average']:>25}{earthquakes_new_params_dictionary['depth']['average']:>25}"
     )
     print()
     print()
 
 
 def display_activity_comparison(
-    total,
-    total_new,
-    mag_params,
-    mag_new_params,
-    depth_params,
-    depth_new_params,
+    earthquakes_params_dictionary,
+    earthquakes_new_params_dictionary,
     time_choice,
     region,
     new_region,
@@ -423,17 +493,13 @@ def display_activity_comparison(
     print()
     print(f"{'Metric':<25}{region:>25}{new_region:>25}")
     display_comparison_table(
-        total, total_new, mag_params, mag_new_params, depth_params, depth_new_params
+        earthquakes_params_dictionary, earthquakes_new_params_dictionary
     )
 
 
 def display_period_comparison(
-    total,
-    total_new,
-    mag_params,
-    mag_new_params,
-    depth_params,
-    depth_new_params,
+    earthquakes_params_dictionary,
+    earthquakes_new_params_dictionary,
     time_choice,
     region,
     url_params,
@@ -451,10 +517,13 @@ def display_period_comparison(
     print()
     print(f"{'Metric':<25}{'Current':>25}{'Previous':>25}")
     display_comparison_table(
-        total, total_new, mag_params, mag_new_params, depth_params, depth_new_params
+        earthquakes_params_dictionary, earthquakes_new_params_dictionary
     )
     print("-" * 75)
-    delta_dictionary = calculate_activity_change(total, total_new)
+    delta_dictionary = calculate_activity_change(
+        earthquakes_params_dictionary["total"],
+        earthquakes_new_params_dictionary["total"],
+    )
     delta_string = format_activity_change_count(delta_dictionary)
     percentage_string = format_activity_change_percentage(delta_dictionary)
     print(f"Activity change: {delta_string} earthquakes ({percentage_string})")
@@ -522,137 +591,57 @@ def handle_activity_comparison(
                     regions_dictionary[new_region_choice]["region"],
                 )
         elif user_choice == "2":
-            print("Fetching earthquake data from USGS API...")
-            new_period_data = handle_earthquake_data(
+            handle_new_period_comparison(
                 region_choice,
                 time_choice,
                 regions_dictionary,
+                earthquakes,
+                url_params,
                 initial_end_date,
-                TIME_OPTIONS[time_choice],
             )
-            if new_period_data is None:
-                print("Unable to load earthquake data.")
-                continue
-            else:
-                print("Data successfully received.")
-                (
-                    new_earthquakes,
-                    received_records,
-                    skipped_records,
-                    new_url_params,
-                    initial_end_date,
-                ) = new_period_data
-                print("Data processing completed.")
-                display_processing_summary(received_records, skipped_records)
-            if new_earthquakes is not None:
-                new_earthquakes = remove_duplicate_earthquakes(
-                    earthquakes, new_earthquakes
-                )
-                total = len(earthquakes)
-                total_new = len(new_earthquakes)
-                region = regions_dictionary[region_choice]["region"]
-                if total == 0 and total_new == 0:
-                    mag_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    depth_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    mag_new_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    depth_new_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                elif total == 0 and total_new != 0:
-                    mag_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    depth_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    mag_new_params = calculate_statistic_parameters(
-                        new_earthquakes, "mag", get_magnitude
-                    )
-                    depth_new_params = calculate_statistic_parameters(
-                        new_earthquakes, "depth", get_depth
-                    )
-                    mag_new_params_string_dictionary = format_params_dictionary(
-                        mag_new_params
-                    )
-                    depth_new_params_string_dictionary = format_params_dictionary(
-                        depth_new_params
-                    )
-                elif total_new == 0 and total != 0:
-                    mag_new_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    depth_new_params_string_dictionary = {
-                        "min": "N/A",
-                        "max": "N/A",
-                        "average": "N/A",
-                    }
-                    mag_params = calculate_statistic_parameters(
-                        earthquakes, "mag", get_magnitude
-                    )
-                    depth_params = calculate_statistic_parameters(
-                        earthquakes, "depth", get_depth
-                    )
-                    mag_params_string_dictionary = format_params_dictionary(mag_params)
-                    depth_params_string_dictionary = format_params_dictionary(
-                        depth_params
-                    )
-                else:
-                    mag_params = calculate_statistic_parameters(
-                        earthquakes, "mag", get_magnitude
-                    )
-                    mag_new_params = calculate_statistic_parameters(
-                        new_earthquakes, "mag", get_magnitude
-                    )
-                    depth_params = calculate_statistic_parameters(
-                        earthquakes, "depth", get_depth
-                    )
-                    depth_new_params = calculate_statistic_parameters(
-                        new_earthquakes, "depth", get_depth
-                    )
-                    mag_params_string_dictionary = format_params_dictionary(mag_params)
-                    mag_new_params_string_dictionary = format_params_dictionary(
-                        mag_new_params
-                    )
-                    depth_params_string_dictionary = format_params_dictionary(
-                        depth_params
-                    )
-                    depth_new_params_string_dictionary = format_params_dictionary(
-                        depth_new_params
-                    )
-                display_period_comparison(
-                    total,
-                    total_new,
-                    mag_params_string_dictionary,
-                    mag_new_params_string_dictionary,
-                    depth_params_string_dictionary,
-                    depth_new_params_string_dictionary,
-                    time_choice,
-                    region,
-                    url_params,
-                    new_url_params,
-                )
-        else:
-            print("Invalid option. Please choose 0 - 2")
+
+
+def handle_new_period_comparison(
+    region_choice,
+    time_choice,
+    regions_dictionary,
+    earthquakes,
+    url_params,
+    initial_end_date,
+):
+    print("Fetching earthquake data from USGS API...")
+    new_period_data = handle_earthquake_data(
+        region_choice,
+        time_choice,
+        regions_dictionary,
+        initial_end_date,
+        TIME_OPTIONS[time_choice],
+    )
+    if new_period_data is None:
+        print("Unable to load earthquake data.")
+        return
+    else:
+        print("Data successfully received.")
+        (
+            new_earthquakes,
+            received_records,
+            skipped_records,
+            new_url_params,
+        ) = new_period_data
+        print("Data processing completed.")
+        display_processing_summary(received_records, skipped_records)
+        region = regions_dictionary[region_choice]["region"]
+        earthquakes_params_dictionary, earthquakes_new_params_dictionary = (
+            prepare_comparison_statistics(earthquakes, new_earthquakes, True)
+        )
+        display_period_comparison(
+            earthquakes_params_dictionary,
+            earthquakes_new_params_dictionary,
+            time_choice,
+            region,
+            url_params,
+            new_url_params,
+        )
 
 
 def handle_operation(
@@ -705,7 +694,7 @@ def handle_region_selection_for_comparison(
         elif new_choice == region_choice:
             print("Please select a different region for comparison.")
             continue
-        elif new_choice in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+        elif new_choice in REGIONS_OPTIONS:
             print("Fetching earthquake data for new region from USGS API...")
             load_result = handle_earthquake_data(
                 new_choice, time_choice, regions_dictionary, initial_end_date
@@ -723,7 +712,6 @@ def handle_region_selection_for_comparison(
                     received_records,
                     skipped_records,
                     new_url_params,
-                    initial_end_date,
                 ) = load_result
                 print("Data processing completed.")
                 display_processing_summary(received_records, skipped_records)
@@ -735,124 +723,28 @@ def handle_region_selection_for_comparison(
 def handle_result_comparison(
     earthquakes, new_earthquakes, time_choice, region, new_region
 ):
-    mag_params_string_dictionary = {}
-    mag_new_params_string_dictionary = {}
-    depth_params_string_dictionary = {}
-    depth_new_params_string_dictionary = {}
-    if new_earthquakes is not None:
-        total = len(earthquakes)
-        total_new = len(new_earthquakes)
-        if total == 0 and total_new == 0:
-            mag_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            depth_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            mag_new_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            depth_new_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-        elif total == 0 and total_new != 0:
-            mag_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            depth_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            mag_new_params = calculate_statistic_parameters(
-                new_earthquakes, "mag", get_magnitude
-            )
-            depth_new_params = calculate_statistic_parameters(
-                new_earthquakes, "depth", get_depth
-            )
-            mag_new_params_string_dictionary = format_params_dictionary(mag_new_params)
-            depth_new_params_string_dictionary = format_params_dictionary(
-                depth_new_params
-            )
-        elif total_new == 0 and total != 0:
-            mag_new_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            depth_new_params_string_dictionary = {
-                "min": "N/A",
-                "max": "N/A",
-                "average": "N/A",
-            }
-            mag_params = calculate_statistic_parameters(
-                earthquakes, "mag", get_magnitude
-            )
-            depth_params = calculate_statistic_parameters(
-                earthquakes, "depth", get_depth
-            )
-            mag_params_string_dictionary = format_params_dictionary(mag_params)
-            depth_params_string_dictionary = format_params_dictionary(depth_params)
-        else:
-            mag_params = calculate_statistic_parameters(
-                earthquakes, "mag", get_magnitude
-            )
-            mag_new_params = calculate_statistic_parameters(
-                new_earthquakes, "mag", get_magnitude
-            )
-            depth_params = calculate_statistic_parameters(
-                earthquakes, "depth", get_depth
-            )
-            depth_new_params = calculate_statistic_parameters(
-                new_earthquakes, "depth", get_depth
-            )
-            mag_params_string_dictionary = format_params_dictionary(mag_params)
-            mag_new_params_string_dictionary = format_params_dictionary(mag_new_params)
-            depth_params_string_dictionary = format_params_dictionary(depth_params)
-            depth_new_params_string_dictionary = format_params_dictionary(
-                depth_new_params
-            )
-        display_activity_comparison(
-            total,
-            total_new,
-            mag_params_string_dictionary,
-            mag_new_params_string_dictionary,
-            depth_params_string_dictionary,
-            depth_new_params_string_dictionary,
-            time_choice,
-            region,
-            new_region,
-        )
+    earthquakes_params_dictionary, earthquakes_new_params_dictionary = (
+        prepare_comparison_statistics(earthquakes, new_earthquakes, False)
+    )
+    display_activity_comparison(
+        earthquakes_params_dictionary,
+        earthquakes_new_params_dictionary,
+        time_choice,
+        region,
+        new_region,
+    )
 
 
 def handle_statistics(earthquakes):
     length = len(earthquakes)
     if length == 0:
-        mag_params_string_dictionary = {
-            "min": "N/A",
-            "max": "N/A",
-            "average": "N/A",
-        }
-        depth_params_string_dictionary = {
-            "min": "N/A",
-            "max": "N/A",
-            "average": "N/A",
-        }
+        mag_params_string_dictionary, depth_params_string_dictionary = (
+            prepare_empty_statistics()
+        )
     else:
-        mag_params = calculate_statistic_parameters(earthquakes, "mag", get_magnitude)
-        depth_params = calculate_statistic_parameters(earthquakes, "depth", get_depth)
-        mag_params_string_dictionary = format_params_dictionary(mag_params)
-        depth_params_string_dictionary = format_params_dictionary(depth_params)
+        mag_params_string_dictionary, depth_params_string_dictionary = (
+            prepare_statistics(earthquakes)
+        )
     display_statistic(
         length, mag_params_string_dictionary, depth_params_string_dictionary
     )
@@ -878,7 +770,7 @@ def main():
         if region_choice == "0":
             print("Goodbye!")
             return
-        elif region_choice in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+        elif region_choice in REGIONS_OPTIONS:
             while True:
                 if operation_choice == "8":
                     operation_choice = ""
@@ -909,7 +801,6 @@ def main():
                             received_records,
                             skipped_records,
                             url_params,
-                            initial_end_date,
                         ) = load_result
                         print("Data processing completed.")
                         display_processing_summary(received_records, skipped_records)
