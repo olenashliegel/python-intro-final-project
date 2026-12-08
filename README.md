@@ -92,6 +92,8 @@ Each region is defined by a rectangular area using minimum and maximum latitude 
 
 The Worldwide option does not use geographic limits.
 
+For the Worldwide option, all four coordinate fields in regions.csv are empty. The program passes these empty values to the API. I tested this option, and the API returned earthquake data successfully.
+
 The number and order of regions in regions.csv must match the region menu. Worldwide must be the first region in the file.
 
 ## Data Processing and Error Handling
