@@ -168,7 +168,7 @@ def process_data(data):
     if data is not None and data.get("features"):
         received_records = len(data["features"])
         for event in data["features"]:
-            if event.get("id"):
+            if event.get("id") and isinstance(event["id"], str):
                 try:
                     mag = float(event["properties"]["mag"])
                     longitude = float(event["geometry"]["coordinates"][0])
@@ -177,6 +177,15 @@ def process_data(data):
                 except (ValueError, TypeError, KeyError, IndexError):
                     skipped_records += 1
                 else:
+                    try:
+                        if event["properties"]["time"] is None:
+                            time = "N/A"
+                        elif not type(event["properties"]["time"]) is int:
+                            time = "N/A"
+                        else:
+                            time = event["properties"]["time"]
+                    except KeyError:
+                        time = "N/A"
                     earthquakes.append(
                         {
                             "id": event["id"],
@@ -187,13 +196,10 @@ def process_data(data):
                             "place": (
                                 event["properties"]["place"]
                                 if event["properties"].get("place")
+                                and isinstance(event["properties"]["place"], str)
                                 else "N/A"
                             ),
-                            "time": (
-                                event["properties"]["time"]
-                                if event["properties"].get("time")
-                                else "N/A"
-                            ),
+                            "time": time,
                         }
                     )
             else:
