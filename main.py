@@ -54,12 +54,14 @@ Select an operation:
 9. Export data to CSV
 
 0. """
+
 MENU_EXPORT_TEXT = """
 Select data to export to CSV:
-1. Show all earthquakes
-2. Filter by magnitude (above specified value)
-3. Sort by depth (ascending)
-4. Show top 10 strongest earthquakes
+1. Export all earthquakes
+2. Export filtered by magnitude (above specified value)
+3. Export sorted by depth (ascending)
+4. Export top 10 strongest earthquakes
+5. Export statistics
 
 0. """
 MENU_ACTIVITY_TEXT = """
@@ -72,6 +74,7 @@ MENU_RANGE_0_9 = "0 - 9"
 MENU_RANGE_0_8 = "0 - 8"
 MENU_RANGE_0_4 = "0 - 4"
 MENU_RANGE_0_2 = "0 - 2"
+MENU_RANGE_0_5 = "0 - 5"
 MENU_EXIT_TEXT = "Exit"
 MENU_BACK_TEXT = "Back"
 MENU_BACK_TO_COMPARISON_TEXT = "Back to the comparison menu"
@@ -111,6 +114,14 @@ def prepare_choice_regions_dictionary(file_data, user_choice_options):
     return choice_regions
 
 
+def prepare_export_filepath(time_period, region, operation):
+    suffix = "" if time_period == 1 else "s"
+    if not os.path.exists(EXPORT_FOLDER_NAME):
+        os.makedirs(EXPORT_FOLDER_NAME)
+    file_name = f"{region.replace(' ', '_')}_{time_period}day{suffix}_{operation}_{datetime.now(tz=timezone.utc).strftime('%Y_%m_%d_%H_%M_%S')}.csv"
+    return os.path.join(EXPORT_FOLDER_NAME, file_name)
+
+
 def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
     original_earthquakes_fields = [
         "id",
@@ -131,11 +142,7 @@ def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
         "place": "place",
     }
     try:
-        suffix = "" if time_period == 1 else "s"
-        if not os.path.exists(EXPORT_FOLDER_NAME):
-            os.makedirs(EXPORT_FOLDER_NAME)
-        file_name = f"{region.replace(' ', '_')}_{time_period}day{suffix}_{operation}_{datetime.now(tz=timezone.utc).strftime('%Y_%m_%d_%H_%M_%S')}.csv"
-        file_path = os.path.join(EXPORT_FOLDER_NAME, file_name)
+        file_path = prepare_export_filepath(time_period, region, operation)
         with open(
             file_path,
             "w",
@@ -166,7 +173,35 @@ def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
         print(f"""Unable to export data to a CSV file. Error: {e}
 Please try again later.""")
     else:
-        print(f"File {file_name} successfully exported")
+        print(f"{file_path} successfully exported")
+
+
+def export_earthquakes_statistics_to_csv(
+    earthquakes_statistics_dictionaries,
+    region,
+    time_period,
+    operation,
+):
+    statistics_fields = ["Metric", "Value"]
+    try:
+        file_path = prepare_export_filepath(time_period, region, operation)
+        with open(
+            file_path,
+            "w",
+            newline="",
+            encoding="utf-8",
+        ) as file:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=statistics_fields,
+            )
+            writer.writeheader()
+            writer.writerows(earthquakes_statistics_dictionaries)
+    except OSError as e:
+        print(f"""Unable to export data to a CSV file. Error: {e}
+Please try again later.""")
+    else:
+        print(f"{file_path} successfully exported")
 
 
 # ===== Date and Time Operations =====
@@ -463,6 +498,40 @@ def prepare_empty_statistics():
         "depth": depth_params_string_dictionary,
     }
     return earthquakes_params_dictionary
+
+
+def prepare_statistics_for_csv(earthquakes_params_dictionary):
+    earthquakes_statistics_dictionaries = [
+        {
+            "Metric": "Total earthquakes",
+            "Value": earthquakes_params_dictionary["total"],
+        },
+        {
+            "Metric": "Min magnitude",
+            "Value": earthquakes_params_dictionary["mag"]["min"],
+        },
+        {
+            "Metric": "Max magnitude",
+            "Value": earthquakes_params_dictionary["mag"]["max"],
+        },
+        {
+            "Metric": "Average magnitude",
+            "Value": earthquakes_params_dictionary["mag"]["average"],
+        },
+        {
+            "Metric": "Min depth (km)",
+            "Value": earthquakes_params_dictionary["depth"]["min"],
+        },
+        {
+            "Metric": "Max depth (km)",
+            "Value": earthquakes_params_dictionary["depth"]["max"],
+        },
+        {
+            "Metric": "Average depth (km)",
+            "Value": earthquakes_params_dictionary["depth"]["average"],
+        },
+    ]
+    return earthquakes_statistics_dictionaries
 
 
 def calculate_place_field_length(earthquakes):
@@ -808,9 +877,10 @@ def handle_operation(
 def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
     region = regions_dictionary[region_choice]["region"]
     time_period = TIME_OPTIONS[time_choice]
+    length = len(earthquakes)
     while True:
         export_choice = display_menu(
-            MENU_EXPORT_TEXT, MENU_BACK_TO_OPERATION_TEXT, MENU_RANGE_0_4
+            MENU_EXPORT_TEXT, MENU_BACK_TO_OPERATION_TEXT, MENU_RANGE_0_5
         )
         if export_choice == "0":
             break
@@ -848,8 +918,22 @@ def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
                 time_period,
                 EXPORT_DICTIONARY[export_choice],
             )
+        elif export_choice == "5":
+            if length == 0:
+                earthquakes_params_dictionary = prepare_empty_statistics()
+            else:
+                earthquakes_params_dictionary = prepare_statistics(earthquakes)
+            earthquakes_statistics_dictionaries = prepare_statistics_for_csv(
+                earthquakes_params_dictionary
+            )
+            export_earthquakes_statistics_to_csv(
+                earthquakes_statistics_dictionaries,
+                region,
+                time_period,
+                EXPORT_DICTIONARY[export_choice],
+            )
         else:
-            print("Invalid option. Please choose 0 - 4")
+            print("Invalid option. Please choose 0 - 5")
 
 
 def handle_region_selection_for_comparison(
