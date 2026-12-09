@@ -3,6 +3,7 @@
 import requests
 import csv
 import math
+import os
 from datetime import datetime, timezone, timedelta
 
 # ===== Constants =====
@@ -83,6 +84,7 @@ EXPORT_DICTIONARY = {
     "5": "statistics",
     "6": "comparison",
 }
+EXPORT_FOLDER_NAME = "export_data"
 
 # ===== CSV Operations =====
 
@@ -130,9 +132,12 @@ def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
     }
     try:
         suffix = "" if time_period == 1 else "s"
+        if not os.path.exists(EXPORT_FOLDER_NAME):
+            os.makedirs(EXPORT_FOLDER_NAME)
         file_name = f"{region.replace(' ', '_')}_{time_period}day{suffix}_{operation}_{datetime.now(tz=timezone.utc).strftime('%Y_%m_%d_%H_%M_%S')}.csv"
+        file_path = os.path.join(EXPORT_FOLDER_NAME, file_name)
         with open(
-            file_name,
+            file_path,
             "w",
             newline="",
             encoding="utf-8",
@@ -412,55 +417,36 @@ def prepare_comparison_statistics(earthquakes, new_earthquakes, is_delete_duplic
         total = len(earthquakes)
         total_new = len(new_earthquakes)
         if total == 0 and total_new == 0:
-            mag_params_string_dictionary, depth_params_string_dictionary = (
-                prepare_empty_statistics()
-            )
-            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
-                prepare_empty_statistics()
-            )
+            earthquakes_params_dictionary = prepare_empty_statistics()
+            earthquakes_new_params_dictionary = prepare_empty_statistics()
         elif total == 0 and total_new != 0:
-            mag_params_string_dictionary, depth_params_string_dictionary = (
-                prepare_empty_statistics()
-            )
-            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
-                prepare_statistics(new_earthquakes)
-            )
+            earthquakes_params_dictionary = prepare_empty_statistics()
+            earthquakes_new_params_dictionary = prepare_statistics(new_earthquakes)
         elif total_new == 0 and total != 0:
-            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
-                prepare_empty_statistics()
-            )
-            mag_params_string_dictionary, depth_params_string_dictionary = (
-                prepare_statistics(earthquakes)
-            )
+            earthquakes_params_dictionary = prepare_statistics(earthquakes)
+            earthquakes_new_params_dictionary = prepare_empty_statistics()
         else:
-            mag_params_string_dictionary, depth_params_string_dictionary = (
-                prepare_statistics(earthquakes)
-            )
-            mag_new_params_string_dictionary, depth_new_params_string_dictionary = (
-                prepare_statistics(new_earthquakes)
-            )
-        earthquakes_params_dictionary = {
-            "total": total,
-            "mag": mag_params_string_dictionary,
-            "depth": depth_params_string_dictionary,
-        }
-        earthquakes_new_params_dictionary = {
-            "total": total_new,
-            "mag": mag_new_params_string_dictionary,
-            "depth": depth_new_params_string_dictionary,
-        }
+            earthquakes_params_dictionary = prepare_statistics(earthquakes)
+            earthquakes_new_params_dictionary = prepare_statistics(new_earthquakes)
         return earthquakes_params_dictionary, earthquakes_new_params_dictionary
 
 
 def prepare_statistics(earthquakes):
+    length = len(earthquakes)
     mag_params = calculate_statistic_parameters(earthquakes, "mag", get_magnitude)
     depth_params = calculate_statistic_parameters(earthquakes, "depth", get_depth)
     mag_params_string_dictionary = format_params_dictionary(mag_params)
     depth_params_string_dictionary = format_params_dictionary(depth_params)
-    return mag_params_string_dictionary, depth_params_string_dictionary
+    earthquakes_params_dictionary = {
+        "total": length,
+        "mag": mag_params_string_dictionary,
+        "depth": depth_params_string_dictionary,
+    }
+    return earthquakes_params_dictionary
 
 
 def prepare_empty_statistics():
+    length = 0
     mag_params_string_dictionary = {
         "min": "N/A",
         "max": "N/A",
@@ -471,7 +457,12 @@ def prepare_empty_statistics():
         "max": "N/A",
         "average": "N/A",
     }
-    return mag_params_string_dictionary, depth_params_string_dictionary
+    earthquakes_params_dictionary = {
+        "total": length,
+        "mag": mag_params_string_dictionary,
+        "depth": depth_params_string_dictionary,
+    }
+    return earthquakes_params_dictionary
 
 
 def calculate_place_field_length(earthquakes):
@@ -551,22 +542,22 @@ def display_processing_summary(received_records, skipped_records):
     print()
 
 
-def display_statistic(length, mag_params, depth_params):
+def display_statistic(earthquakes_params_dictionary):
     print("Earthquake statistics")
     print("-" * 25)
-    print(f"Total earthquakes: {length}")
+    print(f"Total earthquakes: {earthquakes_params_dictionary['total']}")
     print()
     print()
     print("Magnitude:")
-    print(f"   Minimum: {mag_params['min']}")
-    print(f"   Maximum: {mag_params['max']}")
-    print(f"   Average: {mag_params['average']}")
+    print(f"   Minimum: {earthquakes_params_dictionary['mag']['min']}")
+    print(f"   Maximum: {earthquakes_params_dictionary['mag']['max']}")
+    print(f"   Average: {earthquakes_params_dictionary['mag']['average']}")
     print()
     print()
     print("Depth (km):")
-    print(f"   Minimum: {depth_params['min']}")
-    print(f"   Maximum: {depth_params['max']}")
-    print(f"   Average: {depth_params['average']}")
+    print(f"   Minimum: {earthquakes_params_dictionary['depth']['min']}")
+    print(f"   Maximum: {earthquakes_params_dictionary['depth']['max']}")
+    print(f"   Average: {earthquakes_params_dictionary['depth']['average']}")
     print()
     print()
 
@@ -919,16 +910,10 @@ def handle_result_comparison(
 def handle_statistics(earthquakes):
     length = len(earthquakes)
     if length == 0:
-        mag_params_string_dictionary, depth_params_string_dictionary = (
-            prepare_empty_statistics()
-        )
+        earthquakes_params_dictionary = prepare_empty_statistics()
     else:
-        mag_params_string_dictionary, depth_params_string_dictionary = (
-            prepare_statistics(earthquakes)
-        )
-    display_statistic(
-        length, mag_params_string_dictionary, depth_params_string_dictionary
-    )
+        earthquakes_params_dictionary = prepare_statistics(earthquakes)
+    display_statistic(earthquakes_params_dictionary)
 
 
 # ===== Main =====
