@@ -50,6 +50,16 @@ Select an operation:
 7. Change time period
 8. Change region
 
+9. Export data to CSV
+
+0. """
+MENU_EXPORT_TEXT = """
+Select data to export to CSV:
+1. Show all earthquakes
+2. Filter by magnitude (above specified value)
+3. Sort by depth (ascending)
+4. Show top 10 strongest earthquakes
+
 0. """
 MENU_ACTIVITY_TEXT = """
 Compare earthquake activity:
@@ -57,6 +67,7 @@ Compare earthquake activity:
 2. Compare time periods
 
 0. """
+MENU_RANGE_0_9 = "0 - 9"
 MENU_RANGE_0_8 = "0 - 8"
 MENU_RANGE_0_4 = "0 - 4"
 MENU_RANGE_0_2 = "0 - 2"
@@ -64,7 +75,14 @@ MENU_EXIT_TEXT = "Exit"
 MENU_BACK_TEXT = "Back"
 MENU_BACK_TO_COMPARISON_TEXT = "Back to the comparison menu"
 MENU_BACK_TO_OPERATION_TEXT = "Back to the operation menu"
-
+EXPORT_DICTIONARY = {
+    "1": "all",
+    "2": "filtered_by_mag",
+    "3": "sorted_by_depth",
+    "4": "top_10",
+    "5": "statistics",
+    "6": "comparison",
+}
 
 # ===== CSV Operations =====
 
@@ -91,11 +109,70 @@ def prepare_choice_regions_dictionary(file_data, user_choice_options):
     return choice_regions
 
 
+def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
+    original_earthquakes_fields = [
+        "id",
+        "time",
+        "mag",
+        "depth",
+        "latitude",
+        "longitude",
+        "place",
+    ]
+    earthquakes_csv_headers = {
+        "id": "id",
+        "time": "time_utc",
+        "mag": "magnitude",
+        "depth": "depth (km)",
+        "latitude": "latitude",
+        "longitude": "longitude",
+        "place": "place",
+    }
+    try:
+        suffix = "" if time_period == 1 else "s"
+        file_name = f"{region.replace(' ', '_')}_{time_period}day{suffix}_{operation}_{datetime.now(tz=timezone.utc).strftime('%Y_%m_%d_%H_%M_%S')}.csv"
+        with open(
+            file_name,
+            "w",
+            newline="",
+            encoding="utf-8",
+        ) as file:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=original_earthquakes_fields,
+            )
+            writer.writerow(earthquakes_csv_headers)
+            for earthquake in earthquakes:
+                if earthquake["time"] != "N/A":
+                    time_string = format_timestamp_to_utc(earthquake["time"])
+                else:
+                    time_string = earthquake["time"]
+                formatted_earthquake = {
+                    "id": earthquake["id"],
+                    "time": time_string,
+                    "mag": earthquake["mag"],
+                    "depth": earthquake["depth"],
+                    "latitude": earthquake["latitude"],
+                    "longitude": earthquake["longitude"],
+                    "place": earthquake["place"],
+                }
+                writer.writerow(formatted_earthquake)
+    except OSError as e:
+        print(f"""Unable to export data to a CSV file. Error: {e}
+Please try again later.""")
+    else:
+        print(f"File {file_name} successfully exported")
+
+
 # ===== Date and Time Operations =====
 def calculate_start_end_days(initial_end_date, time_period, delta=0):
     end_day = initial_end_date - timedelta(days=delta)
     start_day = end_day - timedelta(days=time_period)
     return end_day, start_day
+
+
+def convert_timestamp_to_utc(timestamp):
+    return datetime.fromtimestamp(timestamp / 1000, tz=timezone.utc)
 
 
 # ===== API Operations =====
@@ -242,7 +319,7 @@ def validate_earthquake_fields(earthquakes, skipped_records):
 
 def validate_time_field(earthquake, now_time):
     if earthquake["time"] != "N/A":
-        time = datetime.fromtimestamp(earthquake["time"] / 1000, tz=timezone.utc)
+        time = convert_timestamp_to_utc(earthquake["time"])
         if time > now_time:
             earthquake["time"] = "N/A"
     return earthquake
@@ -324,6 +401,10 @@ def remove_duplicate_earthquakes(earthquakes, new_earthquakes):
 # ===== Data Formatting =====
 
 
+def format_timestamp_to_utc(timestamp):
+    return convert_timestamp_to_utc(timestamp).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def prepare_comparison_statistics(earthquakes, new_earthquakes, is_delete_duplicates):
     if new_earthquakes is not None:
         if is_delete_duplicates:
@@ -403,8 +484,7 @@ def calculate_place_field_length(earthquakes):
 
 
 def convert_date_to_string(day_time):
-    format_time_string = day_time.strftime("%Y-%m-%dT%H:%M:%S")
-    return format_time_string
+    return day_time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def format_params_dictionary(params_dictionary):
@@ -451,10 +531,7 @@ def display_results(earthquakes, max_symbols):
             else:
                 earthquake_place = earthquake["place"]
             if earthquake["time"] != "N/A":
-                time = datetime.fromtimestamp(
-                    earthquake["time"] / 1000, tz=timezone.utc
-                )
-                string_time = time.strftime("%Y-%m-%d %H:%M:%S")
+                string_time = format_timestamp_to_utc(earthquake["time"])
             else:
                 string_time = "N/A"
             print(
@@ -728,6 +805,60 @@ def handle_operation(
             url_params,
             initial_end_date,
         )
+    elif operation_choice == "9":
+        handle_export(
+            region_choice,
+            time_choice,
+            earthquakes,
+            regions_dictionary,
+        )
+
+
+def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
+    region = regions_dictionary[region_choice]["region"]
+    time_period = TIME_OPTIONS[time_choice]
+    while True:
+        export_choice = display_menu(
+            MENU_EXPORT_TEXT, MENU_BACK_TO_OPERATION_TEXT, MENU_RANGE_0_4
+        )
+        if export_choice == "0":
+            break
+        elif export_choice == "1":
+            export_earthquakes_to_csv(
+                earthquakes,
+                region,
+                time_period,
+                EXPORT_DICTIONARY[export_choice],
+            )
+        elif export_choice == "2":
+            min_magnitude = get_min_magnitude()
+            filtered_earthquakes = filter_by_magnitude(earthquakes, min_magnitude)
+            export_earthquakes_to_csv(
+                filtered_earthquakes,
+                region,
+                time_period,
+                EXPORT_DICTIONARY[export_choice],
+            )
+        elif export_choice == "3":
+            sorted_earthquakes = sort_by_depth(earthquakes)
+            export_earthquakes_to_csv(
+                sorted_earthquakes,
+                region,
+                time_period,
+                EXPORT_DICTIONARY[export_choice],
+            )
+        elif export_choice == "4":
+            top_earthquakes = get_top_earthquakes_by_magnitude(
+                earthquakes, STRONGEST_RECORDS_COUNT
+            )
+            export_earthquakes_to_csv(
+                top_earthquakes,
+                region,
+                time_period,
+                EXPORT_DICTIONARY[export_choice],
+            )
+        else:
+            print("Invalid option. Please choose 0 - 4")
 
 
 def handle_region_selection_for_comparison(
@@ -858,12 +989,20 @@ def main():
                             operation_choice = display_menu(
                                 MENU_OPERATION_TEXT,
                                 MENU_EXIT_TEXT,
-                                MENU_RANGE_0_8,
+                                MENU_RANGE_0_9,
                             )
                             if operation_choice == "0":
                                 print("Goodbye!")
                                 return
-                            elif operation_choice in ["1", "2", "3", "4", "5", "6"]:
+                            elif operation_choice in [
+                                "1",
+                                "2",
+                                "3",
+                                "4",
+                                "5",
+                                "6",
+                                "9",
+                            ]:
                                 handle_operation(
                                     region_choice,
                                     time_choice,
@@ -878,7 +1017,7 @@ def main():
                             elif operation_choice == "8":
                                 break
                             else:
-                                print("Invalid option. Please choose 0 - 8")
+                                print("Invalid option. Please choose 0 - 9")
                 else:
                     print("Invalid option. Please choose 0 - 4")
         else:
