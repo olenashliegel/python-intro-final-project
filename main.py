@@ -2,6 +2,7 @@
 
 import requests
 import csv
+import math
 from datetime import datetime, timezone, timedelta
 
 # ===== Constants =====
@@ -149,6 +150,9 @@ def handle_earthquake_data(
         return None
     else:
         earthquakes, received_records, skipped_records = process_data(data)
+        earthquakes, skipped_records = validate_earthquake_fields(
+            earthquakes, skipped_records
+        )
         return (
             earthquakes,
             received_records,
@@ -206,6 +210,42 @@ def process_data(data):
                 skipped_records += 1
 
     return earthquakes, received_records, skipped_records
+
+
+def validate_earthquake_fields(earthquakes, skipped_records):
+    validated_earthquakes = []
+    now_time = datetime.now(timezone.utc)
+    for earthquake in earthquakes:
+        if math.isnan(earthquake["mag"]) or math.isinf(earthquake["mag"]):
+            skipped_records += 1
+        elif math.isnan(earthquake["depth"]) or math.isinf(earthquake["depth"]):
+            skipped_records += 1
+        elif (
+            math.isnan(earthquake["latitude"])
+            or math.isinf(earthquake["latitude"])
+            or earthquake["latitude"] < -90
+            or earthquake["latitude"] > 90
+        ):
+            skipped_records += 1
+        elif (
+            math.isnan(earthquake["longitude"])
+            or math.isinf(earthquake["longitude"])
+            or earthquake["longitude"] < -180
+            or earthquake["longitude"] > 180
+        ):
+            skipped_records += 1
+        else:
+            validate_time_field(earthquake, now_time)
+            validated_earthquakes.append(earthquake)
+    return (validated_earthquakes, skipped_records)
+
+
+def validate_time_field(earthquake, now_time):
+    if earthquake["time"] != "N/A":
+        time = datetime.fromtimestamp(earthquake["time"] / 1000, tz=timezone.utc)
+        if time > now_time:
+            earthquake["time"] = "N/A"
+    return earthquake
 
 
 # ===== Data Analysis =====
