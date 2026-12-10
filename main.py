@@ -64,12 +64,20 @@ Select data to export to CSV:
 5. Export statistics
 
 0. """
+
+MENU_EXPORT_COMPARISON_TEXT = """
+Would you like to export to CSV?
+
+1. Yes
+0. """
+
 MENU_ACTIVITY_TEXT = """
 Compare earthquake activity:
 1. Compare regions
 2. Compare time periods
 
 0. """
+MENU_RANGE_0_1 = "0 - 1"
 MENU_RANGE_0_9 = "0 - 9"
 MENU_RANGE_0_8 = "0 - 8"
 MENU_RANGE_0_4 = "0 - 4"
@@ -114,11 +122,15 @@ def prepare_choice_regions_dictionary(file_data, user_choice_options):
     return choice_regions
 
 
-def prepare_export_filepath(time_period, region, operation):
+def prepare_export_filepath(time_period, region, operation, new_region):
     suffix = "" if time_period == 1 else "s"
     if not os.path.exists(EXPORT_FOLDER_NAME):
         os.makedirs(EXPORT_FOLDER_NAME)
-    file_name = f"{region.replace(' ', '_')}_{time_period}day{suffix}_{operation}_{datetime.now(tz=timezone.utc).strftime('%Y_%m_%d_%H_%M_%S')}.csv"
+    if new_region != "":
+        new_region_addition = new_region.replace(" ", "_") + "_"
+    else:
+        new_region_addition = ""
+    file_name = f"{region.replace(' ', '_')}_{new_region_addition}{time_period}day{suffix}_{operation}_{datetime.now(tz=timezone.utc).strftime('%Y_%m_%d_%H_%M_%S')}.csv"
     return os.path.join(EXPORT_FOLDER_NAME, file_name)
 
 
@@ -142,7 +154,7 @@ def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
         "place": "place",
     }
     try:
-        file_path = prepare_export_filepath(time_period, region, operation)
+        file_path = prepare_export_filepath(time_period, region, operation, "")
         with open(
             file_path,
             "w",
@@ -181,10 +193,11 @@ def export_earthquakes_statistics_to_csv(
     region,
     time_period,
     operation,
+    statistics_fields,
+    new_region,
 ):
-    statistics_fields = ["Metric", "Value"]
     try:
-        file_path = prepare_export_filepath(time_period, region, operation)
+        file_path = prepare_export_filepath(time_period, region, operation, new_region)
         with open(
             file_path,
             "w",
@@ -534,6 +547,52 @@ def prepare_statistics_for_csv(earthquakes_params_dictionary):
     return earthquakes_statistics_dictionaries
 
 
+def prepare_comparison_statistics_for_csv(
+    earthquakes_params_dictionary,
+    earthquakes_new_params_dictionary,
+    key_name,
+    key_name_new,
+):
+    earthquakes_comparison_statistics_dictionaries = [
+        {
+            "Metric": "Total earthquakes",
+            key_name: earthquakes_params_dictionary["total"],
+            key_name_new: earthquakes_new_params_dictionary["total"],
+        },
+        {
+            "Metric": "Min magnitude",
+            key_name: earthquakes_params_dictionary["mag"]["min"],
+            key_name_new: earthquakes_new_params_dictionary["mag"]["min"],
+        },
+        {
+            "Metric": "Max magnitude",
+            key_name: earthquakes_params_dictionary["mag"]["max"],
+            key_name_new: earthquakes_new_params_dictionary["mag"]["max"],
+        },
+        {
+            "Metric": "Average magnitude",
+            key_name: earthquakes_params_dictionary["mag"]["average"],
+            key_name_new: earthquakes_new_params_dictionary["mag"]["average"],
+        },
+        {
+            "Metric": "Min depth (km)",
+            key_name: earthquakes_params_dictionary["depth"]["min"],
+            key_name_new: earthquakes_new_params_dictionary["depth"]["min"],
+        },
+        {
+            "Metric": "Max depth (km)",
+            key_name: earthquakes_params_dictionary["depth"]["max"],
+            key_name_new: earthquakes_new_params_dictionary["depth"]["max"],
+        },
+        {
+            "Metric": "Average depth (km)",
+            key_name: earthquakes_params_dictionary["depth"]["average"],
+            key_name_new: earthquakes_new_params_dictionary["depth"]["average"],
+        },
+    ]
+    return earthquakes_comparison_statistics_dictionaries
+
+
 def calculate_place_field_length(earthquakes):
     max_length = len("place")
     for earthquake in earthquakes:
@@ -770,7 +829,7 @@ def handle_activity_comparison(
             )
             if result is not None:
                 new_earthquakes, new_region_choice = result
-                handle_result_comparison(
+                handle_regions_comparison(
                     earthquakes,
                     new_earthquakes,
                     time_choice,
@@ -778,7 +837,7 @@ def handle_activity_comparison(
                     regions_dictionary[new_region_choice]["region"],
                 )
         elif user_choice == "2":
-            handle_new_period_comparison(
+            handle_periods_comparison(
                 region_choice,
                 time_choice,
                 regions_dictionary,
@@ -788,7 +847,7 @@ def handle_activity_comparison(
             )
 
 
-def handle_new_period_comparison(
+def handle_periods_comparison(
     region_choice,
     time_choice,
     regions_dictionary,
@@ -931,6 +990,8 @@ def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
                 region,
                 time_period,
                 EXPORT_DICTIONARY[export_choice],
+                ["Metric", "Value"],
+                "",
             )
         else:
             print("Invalid option. Please choose 0 - 5")
@@ -976,7 +1037,43 @@ def handle_region_selection_for_comparison(
             print("Invalid option. Please choose 0 - 8")
 
 
-def handle_result_comparison(
+def handle_csv_export_for_comparison(
+    earthquakes_params_dictionary,
+    earthquakes_new_params_dictionary,
+    region,
+    new_region,
+    time_period,
+    export_type,
+    option_range,
+):
+    while True:
+        csv_export_choice = display_menu(
+            MENU_EXPORT_COMPARISON_TEXT, MENU_BACK_TO_COMPARISON_TEXT, option_range
+        )
+        if csv_export_choice == "0":
+            break
+        elif csv_export_choice == "1":
+            earthquakes_comparison_statistics_dictionaries = (
+                prepare_comparison_statistics_for_csv(
+                    earthquakes_params_dictionary,
+                    earthquakes_new_params_dictionary,
+                    region,
+                    new_region,
+                )
+            )
+            export_earthquakes_statistics_to_csv(
+                earthquakes_comparison_statistics_dictionaries,
+                region,
+                time_period,
+                export_type,
+                ["Metric", region, new_region],
+                new_region,
+            )
+        else:
+            print(f"Invalid option. Please choose {option_range}")
+
+
+def handle_regions_comparison(
     earthquakes, new_earthquakes, time_choice, region, new_region
 ):
     earthquakes_params_dictionary, earthquakes_new_params_dictionary = (
@@ -988,6 +1085,15 @@ def handle_result_comparison(
         time_choice,
         region,
         new_region,
+    )
+    handle_csv_export_for_comparison(
+        earthquakes_params_dictionary,
+        earthquakes_new_params_dictionary,
+        region,
+        new_region,
+        TIME_OPTIONS[time_choice],
+        EXPORT_DICTIONARY["6"],
+        MENU_RANGE_0_1,
     )
 
 
