@@ -93,7 +93,8 @@ EXPORT_DICTIONARY = {
     "3": "sorted_by_depth",
     "4": "top_10",
     "5": "statistics",
-    "6": "comparison",
+    "6": "regions_comparison",
+    "7": "periods_comparison",
 }
 EXPORT_FOLDER_NAME = "export_data"
 
@@ -122,7 +123,7 @@ def prepare_choice_regions_dictionary(file_data, user_choice_options):
     return choice_regions
 
 
-def prepare_export_filepath(time_period, region, operation, new_region):
+def prepare_export_filepath(time_period, region, operation, new_region=""):
     suffix = "" if time_period == 1 else "s"
     if not os.path.exists(EXPORT_FOLDER_NAME):
         os.makedirs(EXPORT_FOLDER_NAME)
@@ -154,7 +155,11 @@ def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
         "place": "place",
     }
     try:
-        file_path = prepare_export_filepath(time_period, region, operation, "")
+        file_path = prepare_export_filepath(
+            time_period,
+            region,
+            operation,
+        )
         with open(
             file_path,
             "w",
@@ -185,7 +190,12 @@ def export_earthquakes_to_csv(earthquakes, region, time_period, operation):
         print(f"""Unable to export data to a CSV file. Error: {e}
 Please try again later.""")
     else:
-        print(f"{file_path} successfully exported")
+        if len(earthquakes) == 0:
+            print(
+                f"No earthquakes matched the selected criteria. {file_path} exported with headers only"
+            )
+        else:
+            print(f"{file_path} successfully exported")
 
 
 def export_earthquakes_statistics_to_csv(
@@ -194,7 +204,7 @@ def export_earthquakes_statistics_to_csv(
     time_period,
     operation,
     statistics_fields,
-    new_region,
+    new_region="",
 ):
     try:
         file_path = prepare_export_filepath(time_period, region, operation, new_region)
@@ -373,10 +383,13 @@ def validate_earthquake_fields(earthquakes, skipped_records):
 
 
 def validate_time_field(earthquake, now_time):
-    if earthquake["time"] != "N/A":
-        time = convert_timestamp_to_utc(earthquake["time"])
-        if time > now_time:
-            earthquake["time"] = "N/A"
+    try:
+        if earthquake["time"] != "N/A":
+            time = convert_timestamp_to_utc(earthquake["time"])
+            if time > now_time:
+                earthquake["time"] = "N/A"
+    except (OverflowError, OSError, ValueError):
+        earthquake["time"] = "N/A"
     return earthquake
 
 
@@ -464,20 +477,16 @@ def prepare_comparison_statistics(earthquakes, new_earthquakes, is_delete_duplic
     if new_earthquakes is not None:
         if is_delete_duplicates:
             new_earthquakes = remove_duplicate_earthquakes(earthquakes, new_earthquakes)
-        total = len(earthquakes)
-        total_new = len(new_earthquakes)
-        if total == 0 and total_new == 0:
-            earthquakes_params_dictionary = prepare_empty_statistics()
-            earthquakes_new_params_dictionary = prepare_empty_statistics()
-        elif total == 0 and total_new != 0:
-            earthquakes_params_dictionary = prepare_empty_statistics()
-            earthquakes_new_params_dictionary = prepare_statistics(new_earthquakes)
-        elif total_new == 0 and total != 0:
-            earthquakes_params_dictionary = prepare_statistics(earthquakes)
-            earthquakes_new_params_dictionary = prepare_empty_statistics()
-        else:
-            earthquakes_params_dictionary = prepare_statistics(earthquakes)
-            earthquakes_new_params_dictionary = prepare_statistics(new_earthquakes)
+        earthquakes_params_dictionary = (
+            prepare_statistics(earthquakes)
+            if len(earthquakes)
+            else prepare_empty_statistics()
+        )
+        earthquakes_new_params_dictionary = (
+            prepare_statistics(new_earthquakes)
+            if len(new_earthquakes)
+            else prepare_empty_statistics()
+        )
         return earthquakes_params_dictionary, earthquakes_new_params_dictionary
 
 
@@ -497,20 +506,18 @@ def prepare_statistics(earthquakes):
 
 def prepare_empty_statistics():
     length = 0
-    mag_params_string_dictionary = {
-        "min": "N/A",
-        "max": "N/A",
-        "average": "N/A",
-    }
-    depth_params_string_dictionary = {
-        "min": "N/A",
-        "max": "N/A",
-        "average": "N/A",
-    }
     earthquakes_params_dictionary = {
         "total": length,
-        "mag": mag_params_string_dictionary,
-        "depth": depth_params_string_dictionary,
+        "mag": {
+            "min": "N/A",
+            "max": "N/A",
+            "average": "N/A",
+        },
+        "depth": {
+            "min": "N/A",
+            "max": "N/A",
+            "average": "N/A",
+        },
     }
     return earthquakes_params_dictionary
 
@@ -925,7 +932,7 @@ def handle_periods_comparison(
             region,
             url_params,
             new_url_params,
-            EXPORT_DICTIONARY["6"],
+            EXPORT_DICTIONARY["7"],
             MENU_RANGE_0_1,
         )
 
@@ -1031,7 +1038,6 @@ def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
                 time_period,
                 EXPORT_DICTIONARY[export_choice],
                 ["Metric", "Value"],
-                "",
             )
         else:
             print("Invalid option. Please choose 0 - 5")
@@ -1116,7 +1122,6 @@ def handle_csv_export_for_periods_comparison(
                 time_period,
                 export_type,
                 ["Metric", "Current", "Previous"],
-                "",
             ):
                 return
         else:

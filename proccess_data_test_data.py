@@ -1,4 +1,5 @@
 from main import process_data, validate_earthquake_fields, validate_time_field
+from datetime import datetime, timezone, timedelta
 
 test_data = {
     "features": [
@@ -261,3 +262,17 @@ print(skipped)
 for row in validated_data:
     print(row)
     print()
+
+earthquake = {
+    "id": "test01",
+    "mag": 4.5,
+    "longitude": 140.5,
+    "latitude": 35.2,
+    "depth": 10.0,
+    "place": "Japan",
+    "time": 10**100,
+}
+
+now_time = datetime.now(timezone.utc)
+
+validate_time_field(earthquake, now_time)
