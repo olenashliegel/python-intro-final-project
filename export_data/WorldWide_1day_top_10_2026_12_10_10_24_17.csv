@@ -1,0 +1,11 @@
+id,time_utc,magnitude,depth (km),latitude,longitude,place
+us6000uh7x,2026-12-09 14:49:05,5.9,10.0,-48.8764,123.7123,western Indian-Antarctic Ridge
+us6000uh77,2026-12-09 11:07:18,5.3,544.101,3.8238,122.9091,"268 km SSE of Tabiauan, Philippines"
+us6000uhe5,2026-12-10 02:07:37,5.1,273.043,-15.4948,-174.8281,"121 km WNW of Hihifo, Tonga"
+us6000uhct,2026-12-09 21:41:44,5.1,99.076,-5.825,150.0895,"30 km S of Kimbe, Papua New Guinea"
+us6000uhdh,2026-12-09 23:45:49,5.0,10.0,-30.1991,-177.4924,"Kermadec Islands, New Zealand"
+us6000uhb3,2026-12-09 18:01:23,5.0,64.449,-8.5909,111.4983,"61 km SSW of Trenggalek, Indonesia"
+us6000uhf7,2026-12-10 07:39:42,4.9,10.0,51.5729,176.5344,"269 km ESE of Attu Station, Alaska"
+us6000uhet,2026-12-10 05:09:48,4.9,10.0,-13.8232,165.3717,"227 km NW of Port-Olry, Vanuatu"
+us6000uhc0,2026-12-09 20:21:12,4.6,10.0,-16.7422,167.0577,"80 km SSW of Lakatoro, Vanuatu"
+us6000uhb2,2026-12-09 17:56:56,4.6,16.998,51.4695,177.0245,"Rat Islands, Aleutian Islands, Alaska"
