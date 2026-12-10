@@ -213,8 +213,10 @@ def export_earthquakes_statistics_to_csv(
     except OSError as e:
         print(f"""Unable to export data to a CSV file. Error: {e}
 Please try again later.""")
+        return False
     else:
         print(f"{file_path} successfully exported")
+        return True
 
 
 # ===== Date and Time Operations =====
@@ -552,7 +554,31 @@ def prepare_comparison_statistics_for_csv(
     earthquakes_new_params_dictionary,
     key_name,
     key_name_new,
+    start_time_string="",
+    end_time_string="",
+    previous_start_time_string="",
+    previous_end_time_string="",
 ):
+    if (
+        start_time_string != ""
+        and end_time_string != ""
+        and previous_start_time_string != ""
+        and previous_end_time_string != ""
+    ):
+        earthquakes_comparison_periods_dictionaries = [
+            {
+                "Metric": "Start time (UTC)",
+                key_name: start_time_string,
+                key_name_new: previous_start_time_string,
+            },
+            {
+                "Metric": "End time (UTC)",
+                key_name: end_time_string,
+                key_name_new: previous_end_time_string,
+            },
+        ]
+    else:
+        earthquakes_comparison_periods_dictionaries = []
     earthquakes_comparison_statistics_dictionaries = [
         {
             "Metric": "Total earthquakes",
@@ -590,7 +616,11 @@ def prepare_comparison_statistics_for_csv(
             key_name_new: earthquakes_new_params_dictionary["depth"]["average"],
         },
     ]
-    return earthquakes_comparison_statistics_dictionaries
+    full_earthquakes_comparison_dictionaries = (
+        earthquakes_comparison_periods_dictionaries
+        + earthquakes_comparison_statistics_dictionaries
+    )
+    return full_earthquakes_comparison_dictionaries
 
 
 def calculate_place_field_length(earthquakes):
@@ -888,6 +918,16 @@ def handle_periods_comparison(
             url_params,
             new_url_params,
         )
+        handle_csv_export_for_periods_comparison(
+            earthquakes_params_dictionary,
+            earthquakes_new_params_dictionary,
+            TIME_OPTIONS[time_choice],
+            region,
+            url_params,
+            new_url_params,
+            EXPORT_DICTIONARY["6"],
+            MENU_RANGE_0_1,
+        )
 
 
 def handle_operation(
@@ -1037,7 +1077,53 @@ def handle_region_selection_for_comparison(
             print("Invalid option. Please choose 0 - 8")
 
 
-def handle_csv_export_for_comparison(
+def handle_csv_export_for_periods_comparison(
+    earthquakes_params_dictionary,
+    earthquakes_new_params_dictionary,
+    time_period,
+    region,
+    url_params,
+    new_url_params,
+    export_type,
+    option_range,
+):
+    start_time_string = url_params["starttime"].replace("T", " ")
+    end_time_string = url_params["endtime"].replace("T", " ")
+    previous_start_time_string = new_url_params["starttime"].replace("T", " ")
+    previous_end_time_string = new_url_params["endtime"].replace("T", " ")
+    while True:
+        csv_export_choice = display_menu(
+            MENU_EXPORT_COMPARISON_TEXT, MENU_BACK_TO_COMPARISON_TEXT, option_range
+        )
+        if csv_export_choice == "0":
+            break
+        elif csv_export_choice == "1":
+            earthquakes_comparison_statistics_dictionaries = (
+                prepare_comparison_statistics_for_csv(
+                    earthquakes_params_dictionary,
+                    earthquakes_new_params_dictionary,
+                    "Current",
+                    "Previous",
+                    start_time_string=start_time_string,
+                    end_time_string=end_time_string,
+                    previous_start_time_string=previous_start_time_string,
+                    previous_end_time_string=previous_end_time_string,
+                )
+            )
+            if export_earthquakes_statistics_to_csv(
+                earthquakes_comparison_statistics_dictionaries,
+                region,
+                time_period,
+                export_type,
+                ["Metric", "Current", "Previous"],
+                "",
+            ):
+                return
+        else:
+            print(f"Invalid option. Please choose {option_range}")
+
+
+def handle_csv_export_for_regions_comparison(
     earthquakes_params_dictionary,
     earthquakes_new_params_dictionary,
     region,
@@ -1061,14 +1147,15 @@ def handle_csv_export_for_comparison(
                     new_region,
                 )
             )
-            export_earthquakes_statistics_to_csv(
+            if export_earthquakes_statistics_to_csv(
                 earthquakes_comparison_statistics_dictionaries,
                 region,
                 time_period,
                 export_type,
                 ["Metric", region, new_region],
                 new_region,
-            )
+            ):
+                return
         else:
             print(f"Invalid option. Please choose {option_range}")
 
@@ -1086,7 +1173,7 @@ def handle_regions_comparison(
         region,
         new_region,
     )
-    handle_csv_export_for_comparison(
+    handle_csv_export_for_regions_comparison(
         earthquakes_params_dictionary,
         earthquakes_new_params_dictionary,
         region,
