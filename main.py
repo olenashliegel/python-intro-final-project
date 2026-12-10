@@ -11,6 +11,16 @@ from datetime import datetime, timezone, timedelta
 API_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 CSV_PATH = "regions.csv"
 REGIONS_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8"]
+OPERATION_OPTIONS = [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "9",
+    "10",
+]
 TIME_OPTIONS = {
     "1": 1,
     "2": 3,
@@ -52,6 +62,7 @@ Select an operation:
 8. Change region
 
 9. Export data to CSV
+10. Visualization
 
 0. """
 
@@ -77,6 +88,14 @@ Compare earthquake activity:
 2. Compare time periods
 
 0. """
+
+MENU_VISUALIZATION_TEXT = """
+Select a visualization:
+1. Earthquake activity by region
+
+0. """
+
+
 MENU_RANGE_0_1 = "0 - 1"
 MENU_RANGE_0_9 = "0 - 9"
 MENU_RANGE_0_8 = "0 - 8"
@@ -85,6 +104,7 @@ MENU_RANGE_0_2 = "0 - 2"
 MENU_RANGE_0_5 = "0 - 5"
 MENU_EXIT_TEXT = "Exit"
 MENU_BACK_TEXT = "Back"
+MENU_RANGE_0_10 = "0 - 10"
 MENU_BACK_TO_COMPARISON_TEXT = "Back to the comparison menu"
 MENU_BACK_TO_OPERATION_TEXT = "Back to the operation menu"
 EXPORT_DICTIONARY = {
@@ -973,20 +993,35 @@ def handle_operation(
         )
     elif operation_choice == "9":
         handle_export(
-            region_choice,
-            time_choice,
-            earthquakes,
-            regions_dictionary,
+            region_choice, time_choice, earthquakes, regions_dictionary, MENU_RANGE_0_5
         )
+    elif operation_choice == "10":
+        handle_visualization(time_choice, regions_dictionary, MENU_RANGE_0_1)
 
 
-def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
+def handle_visualization(time_choice, regions_dictionary, menu_range):
+    time_period = TIME_OPTIONS[time_choice]
+    while True:
+        visualization_choice = display_menu(
+            MENU_VISUALIZATION_TEXT, MENU_BACK_TO_OPERATION_TEXT, menu_range
+        )
+        if visualization_choice == "0":
+            break
+        elif visualization_choice == "1":
+            print("Coming soon")
+        else:
+            print(f"Invalid option. Please choose {menu_range}")
+
+
+def handle_export(
+    region_choice, time_choice, earthquakes, regions_dictionary, menu_range
+):
     region = regions_dictionary[region_choice]["region"]
     time_period = TIME_OPTIONS[time_choice]
     length = len(earthquakes)
     while True:
         export_choice = display_menu(
-            MENU_EXPORT_TEXT, MENU_BACK_TO_OPERATION_TEXT, MENU_RANGE_0_5
+            MENU_EXPORT_TEXT, MENU_BACK_TO_OPERATION_TEXT, menu_range
         )
         if export_choice == "0":
             break
@@ -1040,7 +1075,7 @@ def handle_export(region_choice, time_choice, earthquakes, regions_dictionary):
                 ["Metric", "Value"],
             )
         else:
-            print("Invalid option. Please choose 0 - 5")
+            print(f"Invalid option. Please choose {menu_range}")
 
 
 def handle_region_selection_for_comparison(
@@ -1256,20 +1291,12 @@ def main():
                             operation_choice = display_menu(
                                 MENU_OPERATION_TEXT,
                                 MENU_EXIT_TEXT,
-                                MENU_RANGE_0_9,
+                                MENU_RANGE_0_10,
                             )
                             if operation_choice == "0":
                                 print("Goodbye!")
                                 return
-                            elif operation_choice in [
-                                "1",
-                                "2",
-                                "3",
-                                "4",
-                                "5",
-                                "6",
-                                "9",
-                            ]:
+                            elif operation_choice in OPERATION_OPTIONS:
                                 handle_operation(
                                     region_choice,
                                     time_choice,
@@ -1284,11 +1311,13 @@ def main():
                             elif operation_choice == "8":
                                 break
                             else:
-                                print("Invalid option. Please choose 0 - 9")
+                                print(
+                                    f"Invalid option. Please choose {MENU_RANGE_0_10}"
+                                )
                 else:
-                    print("Invalid option. Please choose 0 - 4")
+                    print(f"Invalid option. Please choose {MENU_RANGE_0_4}")
         else:
-            print("Invalid option. Please choose 0 - 8")
+            print(f"Invalid option. Please choose {MENU_RANGE_0_8}")
 
 
 if __name__ == "__main__":
