@@ -4,6 +4,7 @@ import requests
 import csv
 import math
 import os
+from visualization import create_earthquake_activity_by_region_barh
 from datetime import datetime, timezone, timedelta
 
 # ===== Constants =====
@@ -303,6 +304,36 @@ def fetch_data(params, url):
     except requests.exceptions.RequestException as e:
         print(f"Error: could not fetch data. {e}")
         return None
+
+
+def fetch_activity_by_region_data(initial_end_date, time_choice, regions_dictionary):
+    raw_region_counts = []
+    raw_region_count = {}
+    keys_list = []
+    for key, value in regions_dictionary.items():
+        if value["region"].lower() != "WorldWide".lower():
+            keys_list.append(key)
+    for key in keys_list:
+        params = prepare_parameters(
+            initial_end_date,
+            TIME_OPTIONS[time_choice],
+            regions_dictionary[key],
+        )
+        data = fetch_data(params, API_COUNT_URL)
+        new_params = prepare_parameters(
+            initial_end_date,
+            TIME_OPTIONS[time_choice],
+            regions_dictionary[key],
+            minmagnitude=MIN_MAGNITUDE,
+        )
+        new_data = fetch_data(new_params, API_COUNT_URL)
+        raw_region_count = {
+            "region": regions_dictionary[key]["region"],
+            "count": data,
+            "strong_count": new_data,
+        }
+        raw_region_counts.append(raw_region_count)
+    return raw_region_counts
 
 
 def handle_earthquake_data(
@@ -1047,6 +1078,45 @@ def handle_operation(
         )
 
 
+def handle_earthquake_activity_by_region(
+    initial_end_date, time_choice, regions_dictionary
+):
+    print("Fetching earthquake data from USGS API...")
+    raw_region_counts = fetch_activity_by_region_data(
+        initial_end_date, time_choice, regions_dictionary
+    )
+    requested_regions = len(raw_region_counts)
+    if requested_regions == 0:
+        print("""No regional earthquake data available.
+Unable to generate the visualization.""")
+        return
+    print("Data received. Processing data...")
+    region_counts, skipped_regions = process_activity_by_region_data(raw_region_counts)
+    length_region_counts = len(region_counts)
+    if length_region_counts == 0:
+        print(f"""No valid regional earthquake data after processing. 
+Skipped regions - {skipped_regions}.
+Unable to generate the visualization.""")
+        return
+    print("Data processed. Validating data...")
+    region_counts, skipped_regions = validate_activity_by_region_data(
+        region_counts, skipped_regions
+    )
+    length_validated_counts = len(region_counts)
+    if length_validated_counts == 0:
+        print(f"""No regional earthquake data passed validation. 
+Skipped regions - {skipped_regions}.
+Unable to generate the visualization.""")
+        return
+    print(f"""
+Data validated. 
+Requested regions: {requested_regions}
+Processed regions: {requested_regions - skipped_regions}
+Skipped regions: {skipped_regions}.
+""")
+    return region_counts
+
+
 def handle_visualization(time_choice, regions_dictionary, menu_range, initial_end_date):
     time_period = TIME_OPTIONS[time_choice]
     while True:
@@ -1056,44 +1126,15 @@ def handle_visualization(time_choice, regions_dictionary, menu_range, initial_en
         if visualization_choice == "0":
             break
         elif visualization_choice == "1":
-            raw_region_counts = handle_earthquake_activity_by_region(
+            region_counts = handle_earthquake_activity_by_region(
                 initial_end_date, time_choice, regions_dictionary
             )
-            print(raw_region_counts)
+            if region_counts is not None:
+                create_earthquake_activity_by_region_barh(region_counts, time_period)
+            else:
+                continue
         else:
             print(f"Invalid option. Please choose {menu_range}")
-
-
-def handle_earthquake_activity_by_region(
-    initial_end_date, time_choice, regions_dictionary
-):
-    raw_region_counts = []
-    raw_region_count = {}
-    keys_list = []
-    for key, value in regions_dictionary.items():
-        if value["region"].lower() != "WorldWide".lower():
-            keys_list.append(key)
-    for key in keys_list:
-        params = prepare_parameters(
-            initial_end_date,
-            TIME_OPTIONS[time_choice],
-            regions_dictionary[key],
-        )
-        data = fetch_data(params, API_COUNT_URL)
-        new_params = prepare_parameters(
-            initial_end_date,
-            TIME_OPTIONS[time_choice],
-            regions_dictionary[key],
-            minmagnitude=MIN_MAGNITUDE,
-        )
-        new_data = fetch_data(new_params, API_COUNT_URL)
-        raw_region_count = {
-            "region": regions_dictionary[key]["region"],
-            "count": data,
-            "strong_count": new_data,
-        }
-        raw_region_counts.append(raw_region_count)
-    return raw_region_counts
 
 
 def handle_export(

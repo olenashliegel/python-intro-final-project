@@ -22,11 +22,10 @@ def create_earthquake_activity_by_region_barh(regions_dictionaries, time_period)
     strong_earthquake_counts = []
     suffix = "" if time_period == 1 else "s"
     title = f"Earthquake Activity by Region - Last {time_period} day{suffix}"
-    file_path = prepare_file_name("Earthquake_Activity_by_Region", time_period, suffix)
     for region in regions_dictionaries:
         regions.append(region["region"])
-        earthquakes_counts.append(region["counts"])
-        strong_earthquake_counts.append(region["strong_counts"])
+        earthquakes_counts.append(region["count"])
+        strong_earthquake_counts.append(region["strong_count"])
     fig, axes = plt.subplots(
         1,
         2,
@@ -48,6 +47,9 @@ def create_earthquake_activity_by_region_barh(regions_dictionaries, time_period)
     axes[1].bar_label(strong_count_bars, padding=4, fontweight="bold")
     axes[1].margins(x=0.15)
     try:
+        file_path = prepare_file_name(
+            "Earthquake_Activity_by_Region", time_period, suffix
+        )
         fig.savefig(file_path, dpi=300)
     except OSError as e:
         print(f"""Unable to save file. Error: {e}
@@ -56,16 +58,3 @@ Please try again later.""")
         print(f"{file_path} successfully saved")
     plt.show()
     plt.close(fig)
-
-
-regions_data = [
-    {"region": "North America", "counts": 1250, "strong_counts": 24},
-    {"region": "South America", "counts": 430, "strong_counts": 38},
-    {"region": "Europe", "counts": 215, "strong_counts": 5},
-    {"region": "Asia", "counts": 980, "strong_counts": 62},
-    {"region": "Africa", "counts": 75, "strong_counts": 3},
-    {"region": "Australia and Oceania", "counts": 620, "strong_counts": 47},
-    {"region": "Antarctica", "counts": 8, "strong_counts": 0},
-]
-
-create_earthquake_activity_by_region_barh(regions_data, 1)
