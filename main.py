@@ -8,8 +8,10 @@ from datetime import datetime, timezone, timedelta
 
 # ===== Constants =====
 
-API_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+API_QUERY_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+API_COUNT_URL = "https://earthquake.usgs.gov/fdsnws/event/1/count"
 CSV_PATH = "regions.csv"
+MIN_MAGNITUDE = 5
 REGIONS_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8"]
 OPERATION_OPTIONS = [
     "1",
@@ -263,7 +265,9 @@ def convert_timestamp_to_utc(timestamp):
 # ===== API Operations =====
 
 
-def prepare_parameters(initial_end_date, time_period, region, delta=0):
+def prepare_parameters(
+    initial_end_date, time_period, region, delta=0, minmagnitude=None
+):
     end_date, start_date = calculate_start_end_days(
         initial_end_date, time_period, delta
     )
@@ -282,14 +286,15 @@ def prepare_parameters(initial_end_date, time_period, region, delta=0):
         "maxlatitude": max_latitude,
         "minlongitude": min_longitude,
         "maxlongitude": max_longitude,
+        "minmagnitude": minmagnitude,
     }
     return params
 
 
-def fetch_data(params):
+def fetch_data(params, url):
     """Fetch data from the API. Returns the raw JSON response, or None."""
     try:
-        response = requests.get(API_URL, params=params, timeout=(3, 30))
+        response = requests.get(url, params=params, timeout=(3, 30))
         response.raise_for_status()
         return response.json()
     except requests.exceptions.ReadTimeout:
@@ -307,7 +312,7 @@ def handle_earthquake_data(
     params = prepare_parameters(
         initial_end_date, TIME_OPTIONS[time_choice], region, delta
     )
-    data = fetch_data(params)
+    data = fetch_data(params, API_QUERY_URL)
     if data is None:
         return None
     else:
@@ -324,6 +329,33 @@ def handle_earthquake_data(
 
 
 # ===== Data Processing =====
+
+
+def process_activity_by_region_data(raw_region_counts):
+    skipped_regions = 0
+    region_counts = []
+    for raw_region_count in raw_region_counts:
+        try:
+            if (
+                raw_region_count["count"] is None
+                or raw_region_count["strong_count"] is None
+                or raw_region_count["count"].get("count") is None
+                or raw_region_count["strong_count"].get("count") is None
+                or type(raw_region_count["count"]["count"]) is not int
+                or type(raw_region_count["strong_count"]["count"]) is not int
+            ):
+                skipped_regions += 1
+            else:
+                region_counts.append(
+                    {
+                        "region": raw_region_count["region"],
+                        "count": raw_region_count["count"]["count"],
+                        "strong_count": raw_region_count["strong_count"]["count"],
+                    }
+                )
+        except (KeyError, TypeError, AttributeError):
+            skipped_regions += 1
+    return region_counts, skipped_regions
 
 
 def process_data(data):
@@ -374,6 +406,20 @@ def process_data(data):
     return earthquakes, received_records, skipped_records
 
 
+def validate_activity_by_region_data(region_counts, skipped_regions):
+    validated_region_counts = []
+    for region_count in region_counts:
+        if (
+            region_count["count"] >= 0
+            and region_count["strong_count"] >= 0
+            and region_count["count"] >= region_count["strong_count"]
+        ):
+            validated_region_counts.append(region_count)
+        else:
+            skipped_regions += 1
+    return validated_region_counts, skipped_regions
+
+
 def validate_earthquake_fields(earthquakes, skipped_records):
     validated_earthquakes = []
     now_time = datetime.now(timezone.utc)
@@ -408,7 +454,7 @@ def validate_time_field(earthquake, now_time):
             time = convert_timestamp_to_utc(earthquake["time"])
             if time > now_time:
                 earthquake["time"] = "N/A"
-    except (OverflowError, OSError, ValueError):
+    except OverflowError, OSError, ValueError:
         earthquake["time"] = "N/A"
     return earthquake
 
@@ -996,10 +1042,12 @@ def handle_operation(
             region_choice, time_choice, earthquakes, regions_dictionary, MENU_RANGE_0_5
         )
     elif operation_choice == "10":
-        handle_visualization(time_choice, regions_dictionary, MENU_RANGE_0_1)
+        handle_visualization(
+            time_choice, regions_dictionary, MENU_RANGE_0_1, initial_end_date
+        )
 
 
-def handle_visualization(time_choice, regions_dictionary, menu_range):
+def handle_visualization(time_choice, regions_dictionary, menu_range, initial_end_date):
     time_period = TIME_OPTIONS[time_choice]
     while True:
         visualization_choice = display_menu(
@@ -1008,9 +1056,44 @@ def handle_visualization(time_choice, regions_dictionary, menu_range):
         if visualization_choice == "0":
             break
         elif visualization_choice == "1":
-            print("Coming soon")
+            raw_region_counts = handle_earthquake_activity_by_region(
+                initial_end_date, time_choice, regions_dictionary
+            )
+            print(raw_region_counts)
         else:
             print(f"Invalid option. Please choose {menu_range}")
+
+
+def handle_earthquake_activity_by_region(
+    initial_end_date, time_choice, regions_dictionary
+):
+    raw_region_counts = []
+    raw_region_count = {}
+    keys_list = []
+    for key, value in regions_dictionary.items():
+        if value["region"].lower() != "WorldWide".lower():
+            keys_list.append(key)
+    for key in keys_list:
+        params = prepare_parameters(
+            initial_end_date,
+            TIME_OPTIONS[time_choice],
+            regions_dictionary[key],
+        )
+        data = fetch_data(params, API_COUNT_URL)
+        new_params = prepare_parameters(
+            initial_end_date,
+            TIME_OPTIONS[time_choice],
+            regions_dictionary[key],
+            minmagnitude=MIN_MAGNITUDE,
+        )
+        new_data = fetch_data(new_params, API_COUNT_URL)
+        raw_region_count = {
+            "region": regions_dictionary[key]["region"],
+            "count": data,
+            "strong_count": new_data,
+        }
+        raw_region_counts.append(raw_region_count)
+    return raw_region_counts
 
 
 def handle_export(
