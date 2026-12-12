@@ -16,7 +16,9 @@ def prepare_file_name(
     return os.path.join(EXPORT_FOLDER_NAME, file_name)
 
 
-def create_earthquake_activity_by_region_barh(regions_dictionaries, time_period):
+def create_earthquake_activity_by_region_barh(
+    regions_dictionaries, time_period, strong_magnitude
+):
     regions = []
     earthquakes_counts = []
     strong_earthquake_counts = []
@@ -42,7 +44,9 @@ def create_earthquake_activity_by_region_barh(regions_dictionaries, time_period)
     axes[0].bar_label(count_bars, padding=4, fontweight="bold")
     axes[0].margins(x=0.15)
     strong_count_bars = axes[1].barh(regions, strong_earthquake_counts, color="#C86D51")
-    axes[1].set_title("Earthquakes with Magnitude ≥ 5.0", fontweight="bold")
+    axes[1].set_title(
+        f"Earthquakes with Magnitude ≥ {strong_magnitude:.1f}", fontweight="bold"
+    )
     axes[1].set_xlabel("Counts", fontweight="bold")
     axes[1].bar_label(strong_count_bars, padding=4, fontweight="bold")
     axes[1].margins(x=0.15)

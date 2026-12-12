@@ -509,9 +509,18 @@ def get_magnitude(earthquake):
     return earthquake["mag"]
 
 
+def get_count(region_counts):
+    return region_counts["count"]
+
+
 def sort_by_depth(earthquakes):
     sorted_earthquakes = sorted(earthquakes, key=get_depth)
     return sorted_earthquakes
+
+
+def sort_by_count(region_counts):
+    sorted_regions = sorted(region_counts, key=get_count)
+    return sorted_regions
 
 
 def calculate_statistic_parameters(earthquakes, key, function):
@@ -1130,7 +1139,10 @@ def handle_visualization(time_choice, regions_dictionary, menu_range, initial_en
                 initial_end_date, time_choice, regions_dictionary
             )
             if region_counts is not None:
-                create_earthquake_activity_by_region_barh(region_counts, time_period)
+                sorted_regions = sort_by_count(region_counts)
+                create_earthquake_activity_by_region_barh(
+                    sorted_regions, time_period, MIN_MAGNITUDE
+                )
             else:
                 continue
         else:
