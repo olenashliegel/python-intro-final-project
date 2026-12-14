@@ -521,7 +521,7 @@ def validate_time_field(earthquake, now_time):
             time = convert_timestamp_to_utc(earthquake["time"])
             if time > now_time:
                 earthquake["time"] = "N/A"
-    except OverflowError, OSError, ValueError:
+    except (OverflowError, OSError, ValueError):
         earthquake["time"] = "N/A"
     return earthquake
 

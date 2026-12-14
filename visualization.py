@@ -85,7 +85,7 @@ def create_scatter_plot_magnitude_depth_dependency(
     if region_scatter_data_worldwide["region"] == "":
         region_subtitle = region_scatter_data["region"]
     else:
-        region_subtitle = f"{region_scatter_data["region"]} vs. {region_scatter_data_worldwide["region"]}"
+        region_subtitle = f"{region_scatter_data['region']} vs. {region_scatter_data_worldwide['region']}"
     title = f"""Magnitude vs. Depth
 {region_subtitle} — Last {time_period} day{suffix}"""
 
