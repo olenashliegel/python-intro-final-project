@@ -265,4 +265,4 @@ The main CLI functionality from Week 10 and both extensions from Week 11 are imp
 
 ## Video Demo
 
-TBD
+[Demo](https://youtu.be/8eMYlRO5fAg)
