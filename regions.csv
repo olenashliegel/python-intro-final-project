@@ -1,0 +1,9 @@
+region,minlatitude,maxlatitude,minlongitude,maxlongitude
+WorldWide,,,,
+North America,7,84,-188,-32
+South America,-60,7,-120,-20
+Europe,34,82,-32,43
+Asia,-11.5,82,43,172
+Africa,-60,34,-20,43
+Australia and Oceania,-60,-11.5,110,240
+Antarctica,-90,-60,-180,180

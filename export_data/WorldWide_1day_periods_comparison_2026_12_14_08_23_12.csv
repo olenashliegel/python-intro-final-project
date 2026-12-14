@@ -1,0 +1,10 @@
+Metric,Current,Previous
+Start time (UTC),2026-12-13 08:20:58,2026-12-12 08:20:58
+End time (UTC),2026-12-14 08:20:58,2026-12-13 08:20:58
+Total earthquakes,212,207
+Min magnitude,0.15,-0.73
+Max magnitude,5.40,5.40
+Average magnitude,1.96,2.04
+Min depth (km),-1.29,-0.69
+Max depth (km),304.53,527.07
+Average depth (km),26.75,30.68

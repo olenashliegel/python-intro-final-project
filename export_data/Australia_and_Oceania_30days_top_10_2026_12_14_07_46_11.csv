@@ -1,0 +1,11 @@
+id,time_utc,magnitude,depth (km),latitude,longitude,place
+us6000ucvm,2026-11-23 02:40:58,6.5,598.0,-13.6656,172.2494,Vanuatu region
+us6000ufsm,2026-12-04 22:15:57,6.4,571.0,-21.8333,-179.6413,Fiji region
+us6000ufvn,2026-12-05 05:49:36,6.0,10.0,-55.9469,-124.044,southern East Pacific Rise
+us7000tz37,2026-11-18 19:14:23,6.0,10.0,-57.5192,-146.8744,Pacific-Antarctic Ridge
+us6000uh7x,2026-12-09 14:49:05,5.9,10.0,-48.8764,123.7123,western Indian-Antarctic Ridge
+us6000uc4v,2026-11-20 00:49:14,5.6,10.0,-24.7952,171.1894,southeast of the Loyalty Islands
+us6000ue4w,2026-11-28 17:10:04,5.5,10.0,-35.8894,178.3801,"189 km N of Hicks Bay, New Zealand"
+us7000tyca,2026-11-15 05:15:01,5.5,450.741,-19.5159,-177.8542,Fiji region
+us7000u5ws,2026-12-12 21:52:03,5.3,513.848,-25.3125,179.7949,south of the Fiji Islands
+us6000uezw,2026-12-02 06:02:43,5.3,243.217,-18.8952,169.3106,"71 km N of Isangel, Vanuatu"
