@@ -4,7 +4,11 @@ import requests
 import csv
 import math
 import os
-from visualization import create_earthquake_activity_by_region_barh
+import statistics
+from visualization import (
+    create_earthquake_activity_by_region_barh,
+    create_scatter_plot_magnitude_depth_dependency,
+)
 from datetime import datetime, timezone, timedelta
 
 # ===== Constants =====
@@ -95,6 +99,7 @@ Compare earthquake activity:
 MENU_VISUALIZATION_TEXT = """
 Select a visualization:
 1. Earthquake activity by region
+2. Magnitude vs. Depth (Scatter Plot)
 
 0. """
 
@@ -120,6 +125,13 @@ EXPORT_DICTIONARY = {
     "7": "periods_comparison",
 }
 EXPORT_FOLDER_NAME = "export_data"
+TIME_PERIOD_RETRY_MESSAGE = (
+    "Please select a time period to try again or choose 0 to return to the region menu."
+)
+VISUALIZATION_RETRY_MESSAGE = (
+    "An error occurred. Please try again or choose 0 to return to the operation menu."
+)
+REGION_FOR_COMPARISON = "WorldWide"
 
 # ===== CSV Operations =====
 
@@ -306,23 +318,23 @@ def fetch_data(params, url):
         return None
 
 
-def fetch_activity_by_region_data(initial_end_date, time_choice, regions_dictionary):
+def fetch_activity_by_region_data(initial_end_date, time_period, regions_dictionary):
     raw_region_counts = []
     raw_region_count = {}
     keys_list = []
     for key, value in regions_dictionary.items():
-        if value["region"].lower() != "WorldWide".lower():
+        if value["region"].lower() != REGION_FOR_COMPARISON.lower():
             keys_list.append(key)
     for key in keys_list:
         params = prepare_parameters(
             initial_end_date,
-            TIME_OPTIONS[time_choice],
+            time_period,
             regions_dictionary[key],
         )
         data = fetch_data(params, API_COUNT_URL)
         new_params = prepare_parameters(
             initial_end_date,
-            TIME_OPTIONS[time_choice],
+            time_period,
             regions_dictionary[key],
             minmagnitude=MIN_MAGNITUDE,
         )
@@ -334,6 +346,30 @@ def fetch_activity_by_region_data(initial_end_date, time_choice, regions_diction
         }
         raw_region_counts.append(raw_region_count)
     return raw_region_counts
+
+
+def load_earthquake_data_with_feedback(
+    region_choice, time_choice, regions_dictionary, initial_end_date, retry_message
+):
+    print("Fetching earthquake data from USGS API...")
+    load_result = handle_earthquake_data(
+        region_choice, time_choice, regions_dictionary, initial_end_date
+    )
+    if load_result is None:
+        print("Unable to load earthquake data.")
+        print(retry_message)
+        return None
+    else:
+        print("Data successfully received.")
+        (
+            earthquakes,
+            received_records,
+            skipped_records,
+            url_params,
+        ) = load_result
+        print("Data processing completed.")
+    display_processing_summary(received_records, skipped_records)
+    return earthquakes, url_params
 
 
 def handle_earthquake_data(
@@ -493,6 +529,19 @@ def validate_time_field(earthquake, now_time):
 # ===== Data Analysis =====
 
 
+def calculate_correlation(region_scatter_data):
+    try:
+        r = statistics.correlation(
+            region_scatter_data["depth_list_x"],
+            region_scatter_data["magnitudes_list_y"],
+        )
+    except statistics.StatisticsError:
+        print("Correlation cannot be calculated.")
+        return None
+    else:
+        return r
+
+
 def filter_by_magnitude(earthquakes, min_magnitude):
     filtered_earthquakes = []
     for earthquake in earthquakes:
@@ -577,6 +626,19 @@ def remove_duplicate_earthquakes(earthquakes, new_earthquakes):
 
 def format_timestamp_to_utc(timestamp):
     return convert_timestamp_to_utc(timestamp).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def prepare_data_for_scatter_plot(earthquakes, region):
+    magnitudes_list_y = []
+    depth_list_x = []
+    for earthquake in earthquakes:
+        depth_list_x.append(earthquake["depth"])
+        magnitudes_list_y.append(earthquake["mag"])
+    return {
+        "region": region,
+        "depth_list_x": depth_list_x,
+        "magnitudes_list_y": magnitudes_list_y,
+    }
 
 
 def prepare_comparison_statistics(earthquakes, new_earthquakes, is_delete_duplicates):
@@ -1052,6 +1114,8 @@ def handle_operation(
     url_params,
     initial_end_date,
 ):
+    region = regions_dictionary[region_choice]["region"]
+    time_period = TIME_OPTIONS[time_choice]
     if operation_choice == "1":
         display_results(earthquakes, MAX_PLACE_COLUMN_LENGTH)
     elif operation_choice == "2":
@@ -1078,21 +1142,26 @@ def handle_operation(
             initial_end_date,
         )
     elif operation_choice == "9":
-        handle_export(
-            region_choice, time_choice, earthquakes, regions_dictionary, MENU_RANGE_0_5
-        )
+        handle_export(region, time_period, earthquakes, MENU_RANGE_0_5)
     elif operation_choice == "10":
         handle_visualization(
-            time_choice, regions_dictionary, MENU_RANGE_0_1, initial_end_date
+            time_period,
+            regions_dictionary,
+            MENU_RANGE_0_2,
+            initial_end_date,
+            earthquakes,
+            region,
+            region_choice,
+            time_choice,
         )
 
 
 def handle_earthquake_activity_by_region(
-    initial_end_date, time_choice, regions_dictionary
+    initial_end_date, time_period, regions_dictionary
 ):
     print("Fetching earthquake data from USGS API...")
     raw_region_counts = fetch_activity_by_region_data(
-        initial_end_date, time_choice, regions_dictionary
+        initial_end_date, time_period, regions_dictionary
     )
     requested_regions = len(raw_region_counts)
     if requested_regions == 0:
@@ -1126,8 +1195,54 @@ Skipped regions: {skipped_regions}.
     return region_counts
 
 
-def handle_visualization(time_choice, regions_dictionary, menu_range, initial_end_date):
-    time_period = TIME_OPTIONS[time_choice]
+def handle_scatter_data_for_comparison(
+    time_choice, regions_dictionary, initial_end_date, region, region_for_comparison
+):
+    if region.lower() == region_for_comparison.lower():
+        region_scatter_data_worldwide = {
+            "region": "",
+            "depth_list_x": [],
+            "magnitudes_list_y": [],
+        }
+    else:
+        new_region_choice = ""
+        for key, value in regions_dictionary.items():
+            if value["region"].lower() == region_for_comparison.lower():
+                new_region_choice = key
+                break
+        if new_region_choice == "":
+            print(
+                "Configuration error: Worldwide region is missing from the regions configuration. Unable to generate the visualization."
+            )
+            return None
+        else:
+            result = load_earthquake_data_with_feedback(
+                new_region_choice,
+                time_choice,
+                regions_dictionary,
+                initial_end_date,
+                VISUALIZATION_RETRY_MESSAGE,
+            )
+        if result is None:
+            return None
+        else:
+            earthquakes_worldwide, url_params = result
+            region_scatter_data_worldwide = prepare_data_for_scatter_plot(
+                earthquakes_worldwide, value["region"]
+            )
+    return region_scatter_data_worldwide
+
+
+def handle_visualization(
+    time_period,
+    regions_dictionary,
+    menu_range,
+    initial_end_date,
+    earthquakes,
+    region,
+    region_choice,
+    time_choice,
+):
     while True:
         visualization_choice = display_menu(
             MENU_VISUALIZATION_TEXT, MENU_BACK_TO_OPERATION_TEXT, menu_range
@@ -1136,7 +1251,7 @@ def handle_visualization(time_choice, regions_dictionary, menu_range, initial_en
             break
         elif visualization_choice == "1":
             region_counts = handle_earthquake_activity_by_region(
-                initial_end_date, time_choice, regions_dictionary
+                initial_end_date, time_period, regions_dictionary
             )
             if region_counts is not None:
                 sorted_regions = sort_by_count(region_counts)
@@ -1145,15 +1260,41 @@ def handle_visualization(time_choice, regions_dictionary, menu_range, initial_en
                 )
             else:
                 continue
+        elif visualization_choice == "2":
+            region_scatter_data = prepare_data_for_scatter_plot(earthquakes, region)
+            pearson_coefficient = calculate_correlation(region_scatter_data)
+            if pearson_coefficient is None:
+                pearson_coefficient = "N/A"
+            result = handle_scatter_data_for_comparison(
+                time_choice,
+                regions_dictionary,
+                initial_end_date,
+                region,
+                REGION_FOR_COMPARISON,
+            )
+            if result is None:
+                continue
+            else:
+                region_scatter_data_worldwide = result
+                pearson_coefficient_worldwide = None
+                if region_scatter_data_worldwide["region"] != "":
+                    pearson_coefficient_worldwide = calculate_correlation(
+                        region_scatter_data_worldwide
+                    )
+                if pearson_coefficient_worldwide is None:
+                    pearson_coefficient_worldwide = "N/A"
+            create_scatter_plot_magnitude_depth_dependency(
+                region_scatter_data,
+                region_scatter_data_worldwide,
+                time_period,
+                pearson_coefficient,
+                pearson_coefficient_worldwide,
+            )
         else:
             print(f"Invalid option. Please choose {menu_range}")
 
 
-def handle_export(
-    region_choice, time_choice, earthquakes, regions_dictionary, menu_range
-):
-    region = regions_dictionary[region_choice]["region"]
-    time_period = TIME_OPTIONS[time_choice]
+def handle_export(region, time_period, earthquakes, menu_range):
     length = len(earthquakes)
     while True:
         export_choice = display_menu(
@@ -1402,27 +1543,18 @@ def main():
                 if time_choice == "0":
                     break
                 elif time_choice in TIME_OPTIONS:
-                    print("Fetching earthquake data from USGS API...")
                     initial_end_date = datetime.now(timezone.utc)
-                    load_result = handle_earthquake_data(
-                        region_choice, time_choice, regions_dictionary, initial_end_date
+                    result = load_earthquake_data_with_feedback(
+                        region_choice,
+                        time_choice,
+                        regions_dictionary,
+                        initial_end_date,
+                        TIME_PERIOD_RETRY_MESSAGE,
                     )
-                    if load_result is None:
-                        print("Unable to load earthquake data.")
-                        print(
-                            "Please select a time period to try again or choose 0 to return to the region menu."
-                        )
+                    if result is None:
                         continue
                     else:
-                        print("Data successfully received.")
-                        (
-                            earthquakes,
-                            received_records,
-                            skipped_records,
-                            url_params,
-                        ) = load_result
-                        print("Data processing completed.")
-                        display_processing_summary(received_records, skipped_records)
+                        earthquakes, url_params = result
                         while True:
                             operation_choice = display_menu(
                                 MENU_OPERATION_TEXT,
